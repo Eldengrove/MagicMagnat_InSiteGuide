@@ -1,0 +1,703 @@
+-- =============================================================================
+-- Magic Magnat In-Site Guide // Cosmic Polestar-Style UI & Minimap Button
+-- 100% Standalone (zero modifications to Polestar core files)
+-- =============================================================================
+
+local ADDON, MM = ...
+
+if not MM or not MM.GetSettings then
+    return
+end
+
+local isSpanish = MM.isSpanish
+
+-- Polestar Cosmic Palette
+local COL_BG_DARK    = { 0.035, 0.055, 0.110, 0.96 } -- #090E1C cosmic indigo
+local COL_HEADER     = { 0.024, 0.035, 0.078, 1.00 } -- #060914 midnight sky
+local COL_CARD       = { 0.070, 0.102, 0.188, 0.90 } -- #121A30 card fill
+local COL_CARD_HOVER = { 0.110, 0.165, 0.285, 0.98 } -- #1C2A49 hover glow
+local COL_CARD_SAME  = { 0.085, 0.125, 0.225, 0.94 } -- same-continent highlight
+local COL_GOLD       = { 0.910, 0.761, 0.345, 1.00 } -- #E8C258 champagne gold
+local COL_GOLD_DIM   = { 0.550, 0.455, 0.210, 0.85 }
+local COL_TEAL       = { 0.275, 0.863, 0.784, 1.00 } -- #46DCC8 arcane teal
+local COL_BTN_OFF    = { 0.075, 0.105, 0.195, 0.95 }
+local COL_BTN_ON     = { 0.220, 0.185, 0.085, 1.00 }
+local COL_BORDER_DIM = { 0.220, 0.270, 0.390, 0.70 }
+
+local BACKDROP_SOLID = {
+    bgFile   = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Buttons\\WHITE8x8",
+    edgeSize = 1,
+    insets   = { left = 1, right = 1, top = 1, bottom = 1 },
+}
+
+local function ApplyBox(f, bg, border)
+    if not f.SetBackdrop then
+        Mixin(f, BackdropTemplateMixin)
+    end
+    f:SetBackdrop(BACKDROP_SOLID)
+    f:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
+    f:SetBackdropBorderColor(border[1], border[2], border[3], border[4])
+end
+
+-- Helper: sleek flat button with hover & active state
+local function CreatePillButton(parent, width, height, text)
+    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    btn:SetSize(width, height)
+    ApplyBox(btn, COL_BTN_OFF, COL_BORDER_DIM)
+
+    local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("CENTER", 0, 0)
+    lbl:SetText(text)
+    lbl:SetTextColor(0.85, 0.88, 0.94)
+    btn.label = lbl
+    btn._active = false
+
+    btn.SetActiveStyle = function(self, active, accentColor)
+        self._active = active
+        local acc = accentColor or COL_GOLD
+        if active then
+            self:SetBackdropColor(acc[1] * 0.26, acc[2] * 0.26, acc[3] * 0.26, 0.98)
+            self:SetBackdropBorderColor(acc[1], acc[2], acc[3], 1.0)
+            self.label:SetTextColor(acc[1], acc[2], acc[3])
+        else
+            self:SetBackdropColor(COL_BTN_OFF[1], COL_BTN_OFF[2], COL_BTN_OFF[3], COL_BTN_OFF[4])
+            self:SetBackdropBorderColor(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], COL_BORDER_DIM[4])
+            self.label:SetTextColor(0.80, 0.84, 0.92)
+        end
+    end
+
+    btn:SetScript("OnEnter", function(self)
+        if not self._active then
+            self:SetBackdropColor(COL_CARD_HOVER[1], COL_CARD_HOVER[2], COL_CARD_HOVER[3], 1.0)
+            self:SetBackdropBorderColor(COL_GOLD_DIM[1], COL_GOLD_DIM[2], COL_GOLD_DIM[3], 1.0)
+            self.label:SetTextColor(1, 1, 1)
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self:SetActiveStyle(self._active, self._accent)
+    end)
+
+    return btn
+end
+
+-- Main Window
+local frame = CreateFrame("Frame", "MagicMagnatUIFrame", UIParent, "BackdropTemplate")
+frame:SetSize(490, 548)
+frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+frame:SetFrameStrata("DIALOG")
+frame:SetClampedToScreen(true)
+frame:SetMovable(true)
+frame:EnableMouse(true)
+frame:RegisterForDrag("LeftButton")
+frame:Hide()
+ApplyBox(frame, COL_BG_DARK, COL_GOLD)
+
+-- ESC closes window
+if type(UISpecialFrames) == "table" then
+    table.insert(UISpecialFrames, "MagicMagnatUIFrame")
+end
+
+frame:SetScript("OnDragStart", function(self)
+    self:StartMoving()
+end)
+frame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local cfg = MM.GetSettings()
+    local point, _, relPoint, x, y = self:GetPoint()
+    cfg.uiPos = { point = point, relPoint = relPoint, x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
+end)
+
+-- Header Bar
+local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+header:SetHeight(48)
+ApplyBox(header, COL_HEADER, { 0.91, 0.76, 0.34, 0.35 })
+
+local icon = header:CreateTexture(nil, "ARTWORK")
+icon:SetSize(30, 30)
+icon:SetPoint("LEFT", header, "LEFT", 12, 0)
+icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+local titleText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+titleText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -1)
+titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
+
+local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.2  -  Polestar Edition|r")
+
+local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+playerBadge:SetPoint("RIGHT", header, "RIGHT", -38, 0)
+playerBadge:SetTextColor(0.85, 0.88, 0.95)
+
+-- Close Button
+local closeBtn = CreatePillButton(header, 24, 24, "X")
+closeBtn:SetPoint("RIGHT", header, "RIGHT", -10, 0)
+closeBtn:SetScript("OnClick", function() frame:Hide() end)
+
+-- Options Panel (Difficulty Mode + Toggles + Quick Actions)
+local optBox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+optBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -10)
+optBox:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -10, -10)
+optBox:SetHeight(128)
+ApplyBox(optBox, { 0.048, 0.072, 0.138, 0.95 }, COL_BORDER_DIM)
+
+local modeTitle = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+modeTitle:SetPoint("TOPLEFT", optBox, "TOPLEFT", 10, -8)
+modeTitle:SetText(isSpanish and "|cFFE8C258Dificultad de misiones:|r" or "|cFFE8C258Quest Difficulty Filter:|r")
+
+local btnModeNormal = CreatePillButton(optBox, 144, 24, isSpanish and "Verdes + Amarillas" or "Green + Yellow")
+btnModeNormal:SetPoint("TOPLEFT", modeTitle, "BOTTOMLEFT", 0, -6)
+btnModeNormal._accent = COL_GOLD
+
+local btnModeOrange = CreatePillButton(optBox, 144, 24, isSpanish and "+ Naranjas (+4)" or "+ Orange (+4)")
+btnModeOrange:SetPoint("LEFT", btnModeNormal, "RIGHT", 6, 0)
+btnModeOrange._accent = { 1.0, 0.55, 0.18, 1.0 }
+
+local btnModeAll = CreatePillButton(optBox, 144, 24, isSpanish and "Completista (+Grises)" or "All (+Grey)")
+btnModeAll:SetPoint("LEFT", btnModeOrange, "RIGHT", 6, 0)
+btnModeAll._accent = COL_TEAL
+
+-- Row 2 of options: Auto-Open + Auto-Arrow ("While you're here") + Elites
+local btnAuto = CreatePillButton(optBox, 144, 24, "")
+btnAuto:SetPoint("TOPLEFT", btnModeNormal, "BOTTOMLEFT", 0, -8)
+btnAuto._accent = COL_TEAL
+
+local btnAutoHere = CreatePillButton(optBox, 144, 24, "")
+btnAutoHere:SetPoint("LEFT", btnAuto, "RIGHT", 6, 0)
+btnAutoHere._accent = COL_GOLD
+
+local btnElites = CreatePillButton(optBox, 144, 24, "")
+btnElites:SetPoint("LEFT", btnAutoHere, "RIGHT", 6, 0)
+btnElites._accent = { 0.74, 0.55, 1.0, 1.0 }
+
+-- Row 3 of options: Open Current Guide + Abandon Current Zone Quests
+local btnOpenCur = CreatePillButton(optBox, 219, 24, isSpanish and "Abrir guia actual" or "Open current guide")
+btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -8)
+btnOpenCur._accent = COL_GOLD
+btnOpenCur:SetActiveStyle(true, COL_GOLD)
+
+local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
+local btnAbandonZone = CreatePillButton(optBox, 219, 24, isSpanish and "Abandonar misiones de este mapa" or "Abandon current zone quests")
+btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
+btnAbandonZone._accent = COL_DANGER
+btnAbandonZone:SetActiveStyle(true, COL_DANGER)
+
+-- Zone Radar Header
+local radarHeader = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+radarHeader:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 2, -10)
+radarHeader:SetTextColor(0.91, 0.76, 0.34)
+
+local radarHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+radarHint:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", -2, -10)
+radarHint:SetTextColor(0.55, 0.62, 0.72)
+radarHint:SetText(isSpanish and "Tu continente primero" or "Same continent first")
+
+-- Scroll Container
+local scrollBg = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+scrollBg:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -26)
+scrollBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 40)
+ApplyBox(scrollBg, { 0.028, 0.042, 0.088, 0.95 }, COL_BORDER_DIM)
+
+local scrollFrame = CreateFrame("ScrollFrame", "MagicMagnatUIScroll", scrollBg, "UIPanelScrollFrameTemplate")
+scrollFrame:SetPoint("TOPLEFT", scrollBg, "TOPLEFT", 6, -6)
+scrollFrame:SetPoint("BOTTOMRIGHT", scrollBg, "BOTTOMRIGHT", -26, 6)
+
+local scrollChild = CreateFrame("Frame", nil, scrollFrame)
+scrollChild:SetSize(430, 1)
+scrollFrame:SetScrollChild(scrollChild)
+
+-- Footer Bar
+local footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+footerText:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 14)
+footerText:SetWidth(360)
+footerText:SetJustifyH("LEFT")
+footerText:SetWordWrap(false)
+footerText:SetTextColor(0.60, 0.67, 0.78)
+
+local btnRefresh = CreatePillButton(frame, 88, 24, isSpanish and "Refrescar" or "Refresh")
+btnRefresh:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 9)
+
+-- Pool of reusable zone row cards
+local rowPool = {}
+local function GetOrCreateRow(index)
+    local row = rowPool[index]
+    if row then return row end
+
+    row = CreateFrame("Button", nil, scrollChild, "BackdropTemplate")
+    row:SetSize(428, 34)
+    ApplyBox(row, COL_CARD, { 0.16, 0.22, 0.34, 0.65 })
+
+    local contTag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    contTag:SetPoint("LEFT", row, "LEFT", 8, 0)
+    contTag:SetWidth(38)
+    contTag:SetJustifyH("CENTER")
+    row.contTag = contTag
+
+    local nameLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    nameLbl:SetPoint("LEFT", contTag, "RIGHT", 4, 0)
+    nameLbl:SetWidth(164)
+    nameLbl:SetJustifyH("LEFT")
+    nameLbl:SetWordWrap(false)
+    row.nameLbl = nameLbl
+
+    local lvlLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lvlLbl:SetPoint("LEFT", nameLbl, "RIGHT", 2, 0)
+    lvlLbl:SetWidth(48)
+    lvlLbl:SetJustifyH("CENTER")
+    lvlLbl:SetTextColor(0.58, 0.65, 0.74)
+    row.lvlLbl = lvlLbl
+
+    local openBtn = CreatePillButton(row, 54, 22, isSpanish and "Abrir" or "Open")
+    openBtn:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    openBtn._accent = COL_GOLD
+    openBtn:SetActiveStyle(true, COL_GOLD)
+    row.openBtn = openBtn
+
+    local countLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    countLbl:SetPoint("RIGHT", openBtn, "LEFT", -14, 0)
+    countLbl:SetWidth(90)
+    countLbl:SetJustifyH("RIGHT")
+    row.countLbl = countLbl
+
+    row:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(COL_CARD_HOVER[1], COL_CARD_HOVER[2], COL_CARD_HOVER[3], COL_CARD_HOVER[4])
+        self:SetBackdropBorderColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.90)
+    end)
+    row:SetScript("OnLeave", function(self)
+        local bg = self._isSame and COL_CARD_SAME or COL_CARD
+        self:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
+        local br = self._isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
+        self:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
+    end)
+
+    rowPool[index] = row
+    return row
+end
+
+-- Refresh entire UI state + zone list
+local function RefreshUI()
+    local cfg = MM.GetSettings()
+    local lvl = (UnitLevel and UnitLevel("player")) or 1
+    if not lvl or lvl < 1 then lvl = 1 end
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local facLabel = isSpanish and (myFac == "Alliance" and "Alianza" or "Horda") or myFac
+
+    playerBadge:SetText(string.format("%s %d  |  %s", isSpanish and "Nv." or "Lv.", lvl, facLabel))
+
+    -- Update Mode buttons
+    btnModeNormal:SetActiveStyle(cfg.mode == "normal", COL_GOLD)
+    btnModeOrange:SetActiveStyle(cfg.mode == "orange", { 1.0, 0.55, 0.18, 1.0 })
+    btnModeAll:SetActiveStyle(cfg.mode == "all", COL_TEAL)
+
+    -- Update Toggle buttons
+    btnAuto.label:SetText((isSpanish and "Auto-abrir: " or "Auto-open: ") .. (cfg.autoOpen and "ON" or "OFF"))
+    btnAuto:SetActiveStyle(cfg.autoOpen, COL_TEAL)
+
+    btnAutoHere.label:SetText((isSpanish and "Flecha cerca: " or "Here arrow: ") .. (cfg.autoAimHere and "ON" or "OFF"))
+    btnAutoHere:SetActiveStyle(cfg.autoAimHere, COL_GOLD)
+
+    btnElites.label:SetText((isSpanish and "Elites: " or "Elites: ") .. (cfg.elites and "ON" or "OFF"))
+    btnElites:SetActiveStyle(cfg.elites, { 0.74, 0.55, 1.0, 1.0 })
+
+    -- Refresh live quest counts
+    MM.RefreshAllZones(false)
+
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local curCont = MM.GetContinentKey(curMap)
+    local ranked = MM.GetRankedZones(myFac, curCont)
+
+    radarHeader:SetText(string.format(
+        isSpanish and "RADAR DE MAPAS (%d zonas con misiones)" or "MAP RADAR (%d zones with quests)",
+        #ranked
+    ))
+
+    -- Hide all pooled rows first
+    for _, r in ipairs(rowPool) do
+        r:Hide()
+    end
+
+    local yOffset = 0
+    for i, m in ipairs(ranked) do
+        local row = GetOrCreateRow(i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -yOffset)
+
+        local isSame = (curCont ~= nil and m.continent == curCont)
+        row._isSame = isSame
+        local bg = isSame and COL_CARD_SAME or COL_CARD
+        local br = isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
+        row:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
+        row:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
+
+        local cTag = MM.FormatContinentTag(m.continent) or "--"
+        if isSame then
+            row.contTag:SetText("|cFFE8C258[" .. cTag .. "]|r")
+        else
+            row.contTag:SetText("|cFF6F7E99[" .. cTag .. "]|r")
+        end
+
+        if m.zone == curMap then
+            row.nameLbl:SetText("|cFF46DCC8" .. m.zoneName .. "|r")
+        else
+            row.nameLbl:SetText("|cFFFFFFFF" .. m.zoneName .. "|r")
+        end
+
+        row.lvlLbl:SetText(string.format("[%d-%d]", m.minLevel, m.maxLevel))
+
+        local parts = {}
+        if (m.lastOrange or 0) > 0 then parts[#parts + 1] = "|cFFFF8020" .. m.lastOrange .. "|r" end
+        if (m.lastYellow or 0) > 0 then parts[#parts + 1] = "|cFFFFFF00" .. m.lastYellow .. "|r" end
+        if (m.lastGreen or 0) > 0 then parts[#parts + 1] = "|cFF44FF44" .. m.lastGreen .. "|r" end
+        if (m.lastGrey or 0) > 0 then parts[#parts + 1] = "|cFF999999" .. m.lastGrey .. "|r" end
+        row.countLbl:SetText(string.format("|cFFFFD040%d|r (%s)", m.lastTotal or 0, table.concat(parts, "/")))
+
+        local metaRef = m
+        local function openThis()
+            local ok = MM.OpenZoneGuideInPolestar(metaRef)
+            if ok then
+                DEFAULT_CHAT_FRAME:AddMessage((isSpanish and "|cFFFFB020[Magic Magnat]|r Guia abierta: |cFFFFFFFF" or "|cFFFFB020[Magic Magnat]|r Opened guide: |cFFFFFFFF") .. metaRef.zoneName .. "|r")
+            end
+        end
+        row:SetScript("OnClick", openThis)
+        row.openBtn:SetScript("OnClick", openThis)
+
+        row:Show()
+        yOffset = yOffset + 38
+    end
+
+    scrollChild:SetHeight(math.max(1, yOffset))
+
+    local curMeta = MM.GetZoneMetaByFacMap(myFac, curMap)
+    if curMeta then
+        footerText:SetText(string.format(
+            isSpanish and "Mapa actual: |cFF46DCC8%s|r (%d misiones)" or "Current map: |cFF46DCC8%s|r (%d quests)",
+            curMeta.zoneName, curMeta.lastTotal or 0
+        ))
+    else
+        footerText:SetText(isSpanish and "Haz clic en cualquier mapa para abrir su guia en Polestar." or "Click any map to open its guide in Polestar.")
+    end
+end
+
+-- Wire Option Buttons
+btnModeNormal:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.mode = "normal"
+    MM.RefreshAllZones(true, true)
+    RefreshUI()
+end)
+
+btnModeOrange:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.mode = "orange"
+    MM.RefreshAllZones(true, true)
+    RefreshUI()
+end)
+
+btnModeAll:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.mode = "all"
+    MM.RefreshAllZones(true, true)
+    RefreshUI()
+end)
+
+btnAuto:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.autoOpen = not cfg.autoOpen
+    RefreshUI()
+end)
+
+btnAutoHere:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.autoAimHere = not cfg.autoAimHere
+    if cfg.autoAimHere and Polestar and Polestar.Engine and Polestar.Engine.GetWhileHere and Polestar.Engine.AimWhileHere then
+        local ok, h = pcall(Polestar.Engine.GetWhileHere)
+        if ok and type(h) == "table" and not h.aimed then
+            pcall(Polestar.Engine.AimWhileHere, 1)
+        end
+    end
+    RefreshUI()
+end)
+
+btnAutoHere:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFE8C258Auto-flecha 'Ya que estas aqui'|r" or "|cFFE8C258Auto-aim 'While you're here'|r")
+    GameTooltip:AddLine(isSpanish
+        and "Apunta automaticamente la flecha 3D de Polestar al objetivo emergente de 'Ya que estas aqui...' y vuelve a tu paso principal al terminarlo."
+        or  "Automatically aims Polestar's 3D arrow to emerging 'While you're here...' objectives and returns to your main step once done.", 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+end)
+btnAutoHere:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+btnElites:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.elites = not cfg.elites
+    MM.RefreshAllZones(true, true)
+    RefreshUI()
+end)
+
+btnOpenCur:SetScript("OnClick", function()
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local meta = MM.GetZoneMetaByFacMap(myFac, curMap)
+    if meta then
+        MM.OpenZoneGuideInPolestar(meta)
+        DEFAULT_CHAT_FRAME:AddMessage((isSpanish and "|cFFFFB020[Magic Magnat]|r Guia abierta: |cFFFFFFFF" or "|cFFFFB020[Magic Magnat]|r Opened guide: |cFFFFFFFF") .. meta.zoneName .. "|r")
+    else
+        DEFAULT_CHAT_FRAME:AddMessage(isSpanish
+            and "|cFFFFB020[Magic Magnat]|r No hay guia In-Site para tu mapa actual."
+            or  "|cFFFFB020[Magic Magnat]|r No In-Site guide for your current map.")
+    end
+end)
+
+btnRefresh:SetScript("OnClick", function()
+    RefreshUI()
+end)
+
+-- Collect active quests in Quest Log belonging to the current map (by guide quest list OR Quest Log zone header)
+local function CollectCurrentZoneActiveQuests()
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local curMeta = MM.GetZoneMetaByFacMap(myFac, curMap)
+    local curZoneName = (curMeta and curMeta.zoneName) or (GetRealZoneText and GetRealZoneText()) or ""
+    local metaQuests = (curMeta and curMeta.questLevels) or {}
+
+    local toAbandon = {}
+    local seen = {}
+
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
+        local num = C_QuestLog.GetNumQuestLogEntries() or 0
+        local currentHeader = ""
+        for i = 1, num do
+            local info = C_QuestLog.GetInfo(i)
+            if info then
+                if info.isHeader then
+                    currentHeader = info.title or ""
+                elseif info.questID and info.questID > 0 and not info.isHidden then
+                    local qId = info.questID
+                    if not seen[qId] and (metaQuests[qId] or (curZoneName ~= "" and currentHeader == curZoneName)) then
+                        seen[qId] = true
+                        toAbandon[#toAbandon + 1] = { id = qId, title = info.title or tostring(qId) }
+                    end
+                end
+            end
+        end
+    elseif GetNumQuestLogEntries and GetQuestLogTitle then
+        local num = GetNumQuestLogEntries() or 0
+        local currentHeader = ""
+        for i = 1, num do
+            local title, _, _, isHeader, _, _, _, qId = GetQuestLogTitle(i)
+            if isHeader then
+                currentHeader = title or ""
+            elseif qId and qId > 0 then
+                if not seen[qId] and (metaQuests[qId] or (curZoneName ~= "" and currentHeader == curZoneName)) then
+                    seen[qId] = true
+                    toAbandon[#toAbandon + 1] = { id = qId, title = title or tostring(qId) }
+                end
+            end
+        end
+    end
+
+    return toAbandon, curZoneName
+end
+
+local function AbandonQuestList(list, zoneName)
+    local abandoned = 0
+    for _, item in ipairs(list) do
+        local qId = item.id
+        if C_QuestLog and C_QuestLog.SetSelectedQuest and C_QuestLog.SetAbandonQuest and C_QuestLog.AbandonQuest then
+            pcall(function()
+                C_QuestLog.SetSelectedQuest(qId)
+                C_QuestLog.SetAbandonQuest()
+                C_QuestLog.AbandonQuest()
+                abandoned = abandoned + 1
+            end)
+        elseif GetNumQuestLogEntries and SelectQuestLogEntry and SetAbandonQuest and AbandonQuest then
+            local num = GetNumQuestLogEntries() or 0
+            for i = 1, num do
+                local _, _, _, isHeader, _, _, _, entryId = GetQuestLogTitle(i)
+                if not isHeader and entryId == qId then
+                    pcall(function()
+                        SelectQuestLogEntry(i)
+                        SetAbandonQuest()
+                        AbandonQuest()
+                        abandoned = abandoned + 1
+                    end)
+                    break
+                end
+            end
+        end
+    end
+    if isSpanish then
+        DEFAULT_CHAT_FRAME:AddMessage(string.format(
+            "|cFFFFB020[Magic Magnat]|r Abandonadas |cFFFF6666%d|r misiones activas de |cFFFFFFFF%s|r.",
+            abandoned, zoneName or ""
+        ))
+    else
+        DEFAULT_CHAT_FRAME:AddMessage(string.format(
+            "|cFFFFB020[Magic Magnat]|r Abandoned |cFFFF6666%d|r active quests for |cFFFFFFFF%s|r.",
+            abandoned, zoneName or ""
+        ))
+    end
+    C_Timer.After(0.35, function()
+        MM.RefreshAllZones(false)
+        if frame:IsShown() then RefreshUI() end
+    end)
+end
+
+StaticPopupDialogs["MAGICMAGNAT_ABANDON_ZONE"] = {
+    text = isSpanish
+        and "Abandonar las %d misiones activas de %s?\n\nEsta accion no se puede deshacer."
+        or  "Abandon all %d active quests for %s?\n\nThis action cannot be undone.",
+    button1 = isSpanish and "Abandonar todas" or "Abandon all",
+    button2 = isSpanish and "Cancelar" or "Cancel",
+    OnAccept = function(_, data)
+        if type(data) == "table" and type(data.list) == "table" then
+            AbandonQuestList(data.list, data.zoneName)
+        end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+btnAbandonZone:SetScript("OnClick", function()
+    local list, zoneName = CollectCurrentZoneActiveQuests()
+    if #list == 0 then
+        DEFAULT_CHAT_FRAME:AddMessage(isSpanish
+            and ("|cFFFFB020[Magic Magnat]|r No tienes misiones activas de " .. (zoneName ~= "" and zoneName or "esta zona") .. " para abandonar.")
+            or  ("|cFFFFB020[Magic Magnat]|r You have no active quests for " .. (zoneName ~= "" and zoneName or "this zone") .. " to abandon."))
+        return
+    end
+    local popup = StaticPopup_Show("MAGICMAGNAT_ABANDON_ZONE", #list, zoneName)
+    if popup then
+        popup.data = { list = list, zoneName = zoneName }
+    end
+end)
+
+btnAbandonZone:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFFF6666Abandonar misiones de este mapa|r" or "|cFFFF6666Abandon current zone quests|r")
+    GameTooltip:AddLine(isSpanish
+        and "Abandona solo las misiones activas de tu mapa actual.\nPide confirmacion antes de borrar nada."
+        or  "Abandons only active quests belonging to your current map.\nAsks confirmation before abandoning.", 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+end)
+btnAbandonZone:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+frame:SetScript("OnShow", function()
+    local cfg = MM.GetSettings()
+    if type(cfg.uiPos) == "table" and cfg.uiPos.point then
+        frame:ClearAllPoints()
+        frame:SetPoint(cfg.uiPos.point, UIParent, cfg.uiPos.relPoint or cfg.uiPos.point, cfg.uiPos.x or 0, cfg.uiPos.y or 0)
+    end
+    RefreshUI()
+end)
+
+MM.ToggleUI = function()
+    if frame:IsShown() then
+        frame:Hide()
+    else
+        frame:Show()
+    end
+end
+
+-- =============================================================================
+-- Draggable Minimap Button (Polestar Gold & Cosmic Indigo)
+-- =============================================================================
+local miniBtn = CreateFrame("Button", "MagicMagnatMinimapBtn", Minimap)
+miniBtn:SetSize(31, 31)
+miniBtn:SetFrameStrata("MEDIUM")
+miniBtn:SetFrameLevel(8)
+miniBtn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+miniBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+miniBtn:RegisterForDrag("LeftButton")
+
+local miniBg = miniBtn:CreateTexture(nil, "BACKGROUND")
+miniBg:SetSize(21, 21)
+miniBg:SetPoint("CENTER", 0, 1)
+miniBg:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+miniBg:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+local miniBorder = miniBtn:CreateTexture(nil, "OVERLAY")
+miniBorder:SetSize(53, 53)
+miniBorder:SetPoint("TOPLEFT", 0, 0)
+miniBorder:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+local function UpdateMinimapPos(angle)
+    local rad = math.rad(angle or 220)
+    local radius = 80
+    miniBtn:ClearAllPoints()
+    miniBtn:SetPoint("CENTER", Minimap, "CENTER", math.cos(rad) * radius, math.sin(rad) * radius)
+end
+
+miniBtn:SetScript("OnDragStart", function(self)
+    self:SetScript("OnUpdate", function()
+        local mx, my = Minimap:GetCenter()
+        local cx, cy = GetCursorPosition()
+        local scale = Minimap:GetEffectiveScale()
+        cx, cy = cx / scale, cy / scale
+        local angle = math.deg(math.atan2(cy - my, cx - mx))
+        local cfg = MM.GetSettings()
+        cfg.minimapAngle = angle
+        UpdateMinimapPos(angle)
+    end)
+end)
+
+miniBtn:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil)
+end)
+
+miniBtn:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then
+        btnOpenCur:Click()
+    else
+        MM.ToggleUI()
+    end
+end)
+
+miniBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine("|cFFE8C258Magic Magnat|r |cFF46DCC8In-Site Guide|r")
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local meta = MM.GetZoneMetaByFacMap(myFac, curMap)
+    if meta then
+        GameTooltip:AddLine(string.format(
+            isSpanish and "%s: |cFFFFD040%d|r misiones disponibles" or "%s: |cFFFFD040%d|r quests available",
+            meta.zoneName, meta.lastTotal or 0
+        ), 0.9, 0.9, 0.9)
+    end
+    GameTooltip:AddLine(" ")
+    if isSpanish then
+        GameTooltip:AddLine("|cFF46DCC8Clic Izq:|r Abrir panel de mapas y opciones", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("|cFF46DCC8Clic Der:|r Abrir guia del mapa actual", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("|cFF9AA4B2Arrastrar:|r Mover boton alrededor del minimapa", 0.7, 0.7, 0.7)
+    else
+        GameTooltip:AddLine("|cFF46DCC8Left-Click:|r Toggle map radar & options", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("|cFF46DCC8Right-Click:|r Open current zone guide", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("|cFF9AA4B2Drag:|r Reposition around minimap", 0.7, 0.7, 0.7)
+    end
+    GameTooltip:Show()
+end)
+
+miniBtn:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+-- Restore saved minimap position on login
+local uiInit = CreateFrame("Frame")
+uiInit:RegisterEvent("PLAYER_LOGIN")
+uiInit:SetScript("OnEvent", function()
+    local cfg = MM.GetSettings()
+    UpdateMinimapPos(cfg.minimapAngle or 220)
+end)
+UpdateMinimapPos(220)

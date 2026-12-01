@@ -1,0 +1,11 @@
+Magic Magnat In-Site Guide (Community Guide Pack for Polestar)
+License: GNU General Public License v3.0 (GPL-3.0-only)
+
+This addon is a derivative Community Guide Pack built for Polestar, using
+underlying zone quest & coordinate data from Polestar Guides (GPL-3.0-only).
+Full credit to the Polestar team for the Polestar navigation engine and base
+quest route data.
+
+You may redistribute and/or modify this pack under the terms of the GNU General
+Public License version 3 as published by the Free Software Foundation.
+https://www.gnu.org/licenses/gpl-3.0.html

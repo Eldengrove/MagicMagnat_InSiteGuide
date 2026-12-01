@@ -1,0 +1,16 @@
+## Interface: 16001, 120107
+## Title: |cFFFFB020Magic Magnat|r |cFFE8E8E8In-Site Guide|r
+## Notes: Situational zone-by-zone leveling guide pack for Polestar (Alliance & Horde). Green & Yellow quests only, zero cross-zone travel, live quest counter (/mm), automatic client language.
+## Author: Magic Magnat
+## Version: 1.2.0
+## Category: Polestar
+## Group: Polestar
+## Dependencies: Polestar
+## SavedVariables: MagicMagnatDB
+## X-License: GPL-3.0-only
+
+PreHook.lua
+Data\RawAlliance.lua
+Data\RawHorde.lua
+Builder.lua
+UI.lua
