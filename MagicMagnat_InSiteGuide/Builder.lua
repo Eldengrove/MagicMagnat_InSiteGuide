@@ -40,6 +40,9 @@ local function GetSettings()
     if type(MagicMagnatDB.autoAimHere) ~= "boolean" then
         MagicMagnatDB.autoAimHere = true
     end
+    if type(MagicMagnatDB.sameContFirst) ~= "boolean" then
+        MagicMagnatDB.sameContFirst = true
+    end
     return MagicMagnatDB
 end
 
@@ -686,8 +689,12 @@ local function RebuildSingleZone(meta, lvl, cfg)
     end
 end
 
--- Helper: get ranked list of zones with available quests (same-continent prioritized!)
-local function GetRankedZones(myFac, curCont)
+-- Helper: get ranked list of zones with available quests (always highest -> lowest quest count;
+-- optionally groups player's current continent first when `sameContFirst` is enabled)
+local function GetRankedZones(myFac, curCont, sameContFirst)
+    if sameContFirst == nil then
+        sameContFirst = GetSettings().sameContFirst
+    end
     local list = {}
     for _, meta in ipairs(zoneMeta) do
         if meta.faction == myFac and (meta.lastTotal or 0) > 0 then
@@ -695,10 +702,12 @@ local function GetRankedZones(myFac, curCont)
         end
     end
     table.sort(list, function(a, b)
-        local aSame = (curCont ~= nil and a.continent == curCont)
-        local bSame = (curCont ~= nil and b.continent == curCont)
-        if aSame ~= bSame then
-            return aSame
+        if sameContFirst then
+            local aSame = (curCont ~= nil and a.continent == curCont)
+            local bSame = (curCont ~= nil and b.continent == curCont)
+            if aSame ~= bSame then
+                return aSame
+            end
         end
         if (a.lastTotal or 0) ~= (b.lastTotal or 0) then
             return (a.lastTotal or 0) > (b.lastTotal or 0)

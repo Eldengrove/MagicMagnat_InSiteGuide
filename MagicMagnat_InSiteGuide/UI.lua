@@ -186,19 +186,18 @@ btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
 btnAbandonZone._accent = COL_DANGER
 btnAbandonZone:SetActiveStyle(true, COL_DANGER)
 
--- Zone Radar Header
+-- Zone Radar Header + Clickable Sort Toggle
 local radarHeader = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-radarHeader:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 2, -10)
+radarHeader:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 2, -11)
 radarHeader:SetTextColor(0.91, 0.76, 0.34)
 
-local radarHint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-radarHint:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", -2, -10)
-radarHint:SetTextColor(0.55, 0.62, 0.72)
-radarHint:SetText(isSpanish and "Tu continente primero" or "Same continent first")
+local btnSortMode = CreatePillButton(frame, 152, 20, "")
+btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -6)
+btnSortMode._accent = COL_GOLD
 
 -- Scroll Container
 local scrollBg = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-scrollBg:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -26)
+scrollBg:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -30)
 scrollBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 40)
 ApplyBox(scrollBg, { 0.028, 0.042, 0.088, 0.95 }, COL_BORDER_DIM)
 
@@ -339,12 +338,23 @@ local function RefreshUI()
     btnElites.label:SetText((isSpanish and "Opt / Elites: " or "Opt / Elites: ") .. (cfg.elites and "ON" or "OFF"))
     btnElites:SetActiveStyle(cfg.elites, { 0.74, 0.55, 1.0, 1.0 })
 
+    -- Update Sort Mode pill
+    if cfg.sameContFirst then
+        btnSortMode.label:SetText(isSpanish and "Orden: Mi continente" or "Sort: My continent")
+        btnSortMode._accent = COL_GOLD
+        btnSortMode:SetActiveStyle(true, COL_GOLD)
+    else
+        btnSortMode.label:SetText(isSpanish and "Orden: Mas misiones" or "Sort: Most quests")
+        btnSortMode._accent = COL_TEAL
+        btnSortMode:SetActiveStyle(true, COL_TEAL)
+    end
+
     -- Refresh live quest counts
     MM.RefreshAllZones(false)
 
     local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local curCont = MM.GetContinentKey(curMap)
-    local ranked = MM.GetRankedZones(myFac, curCont)
+    local ranked = MM.GetRankedZones(myFac, curCont, cfg.sameContFirst)
 
     radarHeader:SetText(string.format(
         isSpanish and "RADAR DE MAPAS (%d zonas con misiones)" or "MAP RADAR (%d zones with quests)",
@@ -505,6 +515,24 @@ end)
 
 btnRefresh:SetScript("OnClick", function()
     RefreshUI()
+end)
+
+btnSortMode:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.sameContFirst = not cfg.sameContFirst
+    RefreshUI()
+end)
+
+btnSortMode:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFE8C258Orden del Radar|r" or "|cFFE8C258Map Radar Sort|r")
+    GameTooltip:AddLine(isSpanish
+        and "Cambia entre:\n- Mi continente: primero tu continente (de mas a menos misiones).\n- Mas misiones: todo Azeroth ordenado de mas a menos misiones."
+        or  "Switch between:\n- My continent: your current continent first (most to fewest quests).\n- Most quests: all of Azeroth sorted strictly from most to fewest quests.", 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+end)
+btnSortMode:HookScript("OnLeave", function()
+    GameTooltip:Hide()
 end)
 
 -- Collect active quests in Quest Log belonging to the current map (by guide quest list OR Quest Log zone header)
