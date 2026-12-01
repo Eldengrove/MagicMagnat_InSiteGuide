@@ -986,6 +986,103 @@ if Polestar and Polestar.On and Polestar.Engine and Polestar.Engine.GetWhileHere
     end)
 end
 
+-- Helper: explain why a quest is currently hidden (nil if it IS already shown/reachable!)
+local function ExplainHiddenQuest(qId)
+    qId = tonumber(qId)
+    if not qId or qId <= 0 then return nil end
+    if IsQuestCompletedSafe(qId) or IsOnQuestSafe(qId) then return nil end
+
+    local lvl = (UnitLevel and UnitLevel("player")) or 1
+    if not lvl or lvl < 1 then lvl = 1 end
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local curMeta = curMap and zoneMetaByFacMap[myFac .. ":" .. tostring(curMap)] or nil
+    if not curMeta then return nil end
+
+    local cfg = GetSettings()
+    local greyMax = GetGreyMaxLevel(lvl)
+    local maxLvlShown = (cfg.mode == "normal") and (lvl + 2) or (lvl + 4)
+    local minLvlShown = (cfg.mode == "all") and 1 or (greyMax + 1)
+
+    local foundItem = nil
+    for _, item in ipairs(curMeta.quests) do
+        if item.q == qId then
+            foundItem = item
+            break
+        end
+    end
+
+    if not foundItem then
+        -- Quest is not in Polestar's leveling route data for this zone
+        return "offroute", isSpanish
+            and "Mision secundaria fuera de ruta de Polestar (usa Free Mode si quieres que te la guie)."
+            or  "Side quest outside Polestar's leveling route (use Free Mode if you want it routed)."
+    end
+
+    if not MatchesPlayerOnly(foundItem.only) then
+        return nil
+    end
+
+    if foundItem.optional and not cfg.elites then
+        return "optional", isSpanish
+            and "Oculta por filtro Opt/Elites. Aceptala para anadirla a tu guia o activa Opt/Elites en /mg."
+            or  "Hidden by Opt/Elites filter. Accept it to add it to your guide, or enable Opt/Elites in /mg."
+    end
+
+    local ql = foundItem.qlvl
+    if ql and ql < minLvlShown then
+        return "grey", isSpanish
+            and ("Oculta por ser Gris (Nv. " .. ql .. "). Aceptala para anadirla o activa Completista en /mg.")
+            or  ("Hidden as Grey (Lv. " .. ql .. "). Accept it to add it, or switch to All (+Grey) in /mg.")
+    end
+
+    if ql and ql > maxLvlShown then
+        local colorLbl = (ql <= (lvl + 4))
+            and (isSpanish and "Naranja" or "Orange")
+            or  (isSpanish and "Roja" or "Red")
+        return "high", isSpanish
+            and ("Oculta por nivel alto (" .. colorLbl .. ", Nv. " .. ql .. "). Aceptala o activa +Naranjas en /mg.")
+            or  ("Hidden as high-level (" .. colorLbl .. ", Lv. " .. ql .. "). Accept it or switch to +Orange (+4) in /mg.")
+    end
+
+    return nil
+end
+
+-- Helper: count hidden quests in a zone by reason (for the UI footer hover tooltip)
+local function GetZoneHiddenBreakdown(meta)
+    if not meta then return nil end
+    local lvl = (UnitLevel and UnitLevel("player")) or 1
+    if not lvl or lvl < 1 then lvl = 1 end
+    local cfg = GetSettings()
+    local greyMax = GetGreyMaxLevel(lvl)
+    local maxLvlShown = (cfg.mode == "normal") and (lvl + 2) or (lvl + 4)
+    local minLvlShown = (cfg.mode == "all") and 1 or (greyMax + 1)
+    local reachable = ComputeReachableQuests(meta.quests, lvl, cfg.mode, cfg.elites)
+
+    local done, active, avail, opt, pre, grey, high = 0, 0, 0, 0, 0, 0, 0
+    for _, item in ipairs(meta.quests) do
+        local q, ql = item.q, item.qlvl
+        if IsQuestCompletedSafe(q) then
+            done = done + 1
+        elseif IsOnQuestSafe(q) then
+            active = active + 1
+        elseif not MatchesPlayerOnly(item.only) then
+            -- ignore other class/race
+        elseif item.optional and not cfg.elites then
+            opt = opt + 1
+        elseif ql < minLvlShown then
+            grey = grey + 1
+        elseif ql > maxLvlShown then
+            high = high + 1
+        elseif reachable[q] then
+            avail = avail + 1
+        else
+            pre = pre + 1
+        end
+    end
+    return { done = done, active = active, avail = avail, opt = opt, pre = pre, grey = grey, high = high }
+end
+
 -- Expose clean internal API to UI.lua
 MM.isSpanish = isSpanish
 MM.GetSettings = GetSettings
@@ -994,6 +1091,8 @@ MM.FormatContinentTag = FormatContinentTag
 MM.GetRankedZones = GetRankedZones
 MM.RefreshAllZones = RefreshAllZones
 MM.OpenZoneGuideInPolestar = OpenZoneGuideInPolestar
+MM.ExplainHiddenQuest = ExplainHiddenQuest
+MM.GetZoneHiddenBreakdown = GetZoneHiddenBreakdown
 MM.GetZoneMetaByFacMap = function(fac, mapId)
     return (fac and mapId) and zoneMetaByFacMap[fac .. ":" .. tostring(mapId)] or nil
 end

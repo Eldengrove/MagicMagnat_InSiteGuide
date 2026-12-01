@@ -127,7 +127,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.2  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.2.1  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -38, 0)
@@ -210,13 +210,49 @@ local scrollChild = CreateFrame("Frame", nil, scrollFrame)
 scrollChild:SetSize(430, 1)
 scrollFrame:SetScrollChild(scrollChild)
 
--- Footer Bar
-local footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-footerText:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 14)
+-- Footer Bar (with hover tooltip showing hidden quest breakdown for current zone)
+local footerHover = CreateFrame("Frame", nil, frame)
+footerHover:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 8)
+footerHover:SetSize(364, 24)
+footerHover:EnableMouse(true)
+
+local footerText = footerHover:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+footerText:SetPoint("LEFT", footerHover, "LEFT", 2, 0)
 footerText:SetWidth(360)
 footerText:SetJustifyH("LEFT")
 footerText:SetWordWrap(false)
 footerText:SetTextColor(0.60, 0.67, 0.78)
+
+footerHover:SetScript("OnEnter", function(self)
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local curMeta = MM.GetZoneMetaByFacMap(myFac, curMap)
+    local bd = curMeta and MM.GetZoneHiddenBreakdown and MM.GetZoneHiddenBreakdown(curMeta) or nil
+    if not bd then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    GameTooltip:AddLine("|cFFE8C258" .. curMeta.zoneName .. "|r")
+    if isSpanish then
+        GameTooltip:AddLine(string.format("Completadas: %d  |  En registro: %d  |  Disponibles: |cFF44FF44%d|r", bd.done, bd.active, bd.avail), 0.9, 0.9, 0.9)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("|cFFE8C258Ocultas por tus filtros actuales:|r")
+        GameTooltip:AddLine(string.format("  Opt / Elites: |cFFBB88FF%d|r", bd.opt), 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(string.format("  Nivel alto (Naranjas/Rojas): |cFFFF8020%d|r", bd.high), 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(string.format("  Nivel bajo (Grises): |cFF999999%d|r", bd.grey), 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(string.format("  Requieren cadena previa: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85)
+    else
+        GameTooltip:AddLine(string.format("Done: %d  |  Active: %d  |  Available: |cFF44FF44%d|r", bd.done, bd.active, bd.avail), 0.9, 0.9, 0.9)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("|cFFE8C258Hidden by your current filters:|r")
+        GameTooltip:AddLine(string.format("  Opt / Elites: |cFFBB88FF%d|r", bd.opt), 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(string.format("  High-level (Orange/Red): |cFFFF8020%d|r", bd.high), 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(string.format("  Low-level (Grey): |cFF999999%d|r", bd.grey), 0.85, 0.85, 0.85)
+        GameTooltip:AddLine(string.format("  Missing prerequisite: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85)
+    end
+    GameTooltip:Show()
+end)
+footerHover:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
 
 local btnRefresh = CreatePillButton(frame, 88, 24, isSpanish and "Refrescar" or "Refresh")
 btnRefresh:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 9)
@@ -300,7 +336,7 @@ local function RefreshUI()
     btnAutoHere.label:SetText((isSpanish and "Flecha cerca: " or "Here arrow: ") .. (cfg.autoAimHere and "ON" or "OFF"))
     btnAutoHere:SetActiveStyle(cfg.autoAimHere, COL_GOLD)
 
-    btnElites.label:SetText((isSpanish and "Elites: " or "Elites: ") .. (cfg.elites and "ON" or "OFF"))
+    btnElites.label:SetText((isSpanish and "Opt / Elites: " or "Opt / Elites: ") .. (cfg.elites and "ON" or "OFF"))
     btnElites:SetActiveStyle(cfg.elites, { 0.74, 0.55, 1.0, 1.0 })
 
     -- Refresh live quest counts
@@ -439,6 +475,18 @@ btnElites:SetScript("OnClick", function()
     cfg.elites = not cfg.elites
     MM.RefreshAllZones(true, true)
     RefreshUI()
+end)
+
+btnElites:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFBB88FFMisiones Opcionales y Elites|r" or "|cFFBB88FFOptional & Elite Quests|r")
+    GameTooltip:AddLine(isSpanish
+        and "Activalo para incluir cadenas opcionales, de grupo o elites que Polestar oculta por defecto."
+        or  "Enable to include optional side chains, group quests, and elite quests that Polestar skips by default.", 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+end)
+btnElites:HookScript("OnLeave", function()
+    GameTooltip:Hide()
 end)
 
 btnOpenCur:SetScript("OnClick", function()
@@ -701,3 +749,62 @@ uiInit:SetScript("OnEvent", function()
     UpdateMinimapPos(cfg.minimapAngle or 220)
 end)
 UpdateMinimapPos(220)
+
+-- =============================================================================
+-- Smart QuestFrame Cosmic Info Strip (explains why an offered quest was hidden)
+-- =============================================================================
+if QuestFrame and MM.ExplainHiddenQuest then
+    local qHint = CreateFrame("Frame", "MagicMagnatQuestHintFrame", QuestFrame, "BackdropTemplate")
+    qHint:SetPoint("TOPLEFT", QuestFrame, "BOTTOMLEFT", 6, -4)
+    qHint:SetPoint("TOPRIGHT", QuestFrame, "BOTTOMRIGHT", -6, -4)
+    qHint:SetHeight(42)
+    qHint:SetFrameStrata("DIALOG")
+    ApplyBox(qHint, COL_BG_DARK, COL_GOLD)
+    qHint:Hide()
+
+    local qHintIcon = qHint:CreateTexture(nil, "ARTWORK")
+    qHintIcon:SetSize(22, 22)
+    qHintIcon:SetPoint("LEFT", qHint, "LEFT", 10, 0)
+    qHintIcon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+    qHintIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local qHintText = qHint:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    qHintText:SetPoint("LEFT", qHintIcon, "RIGHT", 8, 0)
+    qHintText:SetPoint("RIGHT", qHint, "RIGHT", -10, 0)
+    qHintText:SetJustifyH("LEFT")
+    qHintText:SetWordWrap(true)
+
+    local HINT_COLORS = {
+        optional = { 0.74, 0.55, 1.00, 1.00 },
+        high     = { 1.00, 0.55, 0.18, 1.00 },
+        grey     = { 0.62, 0.66, 0.74, 1.00 },
+        offroute = { 0.275, 0.863, 0.784, 0.90 },
+    }
+
+    local qEv = CreateFrame("Frame")
+    qEv:RegisterEvent("QUEST_DETAIL")
+    qEv:RegisterEvent("QUEST_FINISHED")
+    qEv:RegisterEvent("QUEST_COMPLETE")
+    qEv:RegisterEvent("QUEST_GREETING")
+    qEv:RegisterEvent("GOSSIP_SHOW")
+    qEv:SetScript("OnEvent", function(_, event)
+        if event ~= "QUEST_DETAIL" then
+            qHint:Hide()
+            return
+        end
+        local qId = GetQuestID and GetQuestID()
+        local kind, msg = MM.ExplainHiddenQuest(qId)
+        if kind and msg then
+            local col = HINT_COLORS[kind] or COL_GOLD
+            qHint:SetBackdropBorderColor(col[1], col[2], col[3], col[4])
+            qHintText:SetText("|cFFE8C258Magic Magnat:|r " .. msg)
+            qHint:Show()
+        else
+            qHint:Hide()
+        end
+    end)
+
+    QuestFrame:HookScript("OnHide", function()
+        qHint:Hide()
+    end)
+end
