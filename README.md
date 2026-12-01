@@ -7,6 +7,14 @@
 
 ---
 
+## First of All — Huge Thanks to the Polestar Team
+
+Before anything else, a massive thank you to the creators and maintainers of **[Polestar](https://polestar.guide/)**. Polestar is genuinely one of the best-engineered, cleanest, and most enjoyable leveling addons ever made for WoW. Its 3D arrow, smart navigation, automatic progress detection, *"While you're here"* system, and open public API are nothing short of extraordinary.
+
+None of this project would exist without their incredible work and their generosity in giving the community clean tools to build on top of it. If you haven't already, please check out the official Polestar website and support their project here: **[https://polestar.guide/](https://polestar.guide/)**
+
+---
+
 ## Where the Idea Came From
 
 I always loved the relaxed feeling you get with **Questie** when you can simply pick a map you feel like playing today, stay inside that single zone, and clear quests at your own pace. Traditional speedrun routes are great for raw efficiency, but constantly being told to hearthstone, take a boat, or fly across continents just to hand in one quest and fly right back can pull you out of the immersion.
