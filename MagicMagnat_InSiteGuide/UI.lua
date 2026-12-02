@@ -81,6 +81,160 @@ local function CreatePillButton(parent, width, height, text)
     return btn
 end
 
+-- Sleek Segmented Control Button (sits inside a unified recessed track with a 2px glowing top bar)
+local function CreateSegmentButton(parent, width, height, text)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(width, height)
+
+    local bg = btn:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0)
+    btn.bg = bg
+
+    local topBar = btn:CreateTexture(nil, "ARTWORK")
+    topBar:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, 0)
+    topBar:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, 0)
+    topBar:SetHeight(2)
+    topBar:SetColorTexture(0, 0, 0, 0)
+    btn.topBar = topBar
+
+    local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("CENTER", 0, -1)
+    lbl:SetText(text)
+    lbl:SetTextColor(0.68, 0.74, 0.84)
+    btn.label = lbl
+    btn._active = false
+
+    btn.SetActiveStyle = function(self, active, accentColor)
+        self._active = active
+        local acc = accentColor or COL_GOLD
+        self._accent = acc
+        if active then
+            self.bg:SetColorTexture(acc[1] * 0.22, acc[2] * 0.22, acc[3] * 0.22, 0.92)
+            self.topBar:SetColorTexture(acc[1], acc[2], acc[3], 1.0)
+            self.label:SetTextColor(acc[1], acc[2], acc[3])
+        else
+            self.bg:SetColorTexture(0, 0, 0, 0)
+            self.topBar:SetColorTexture(0, 0, 0, 0)
+            self.label:SetTextColor(0.66, 0.72, 0.82)
+        end
+    end
+
+    btn:SetScript("OnEnter", function(self)
+        if not self._active then
+            self.bg:SetColorTexture(0.14, 0.20, 0.34, 0.55)
+            self.label:SetTextColor(0.95, 0.97, 1.0)
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self:SetActiveStyle(self._active, self._accent)
+    end)
+
+    return btn
+end
+
+-- Sleek LED Status Toggle (glowing indicator dot + crisp label, zero ON/OFF clutter)
+local function CreateLedToggle(parent, width, height, text)
+    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    btn:SetSize(width, height)
+    ApplyBox(btn, { 0.045, 0.068, 0.132, 0.92 }, { 0.17, 0.22, 0.34, 0.65 })
+
+    local ledBg = btn:CreateTexture(nil, "ARTWORK")
+    ledBg:SetSize(9, 9)
+    ledBg:SetPoint("LEFT", btn, "LEFT", 10, 0)
+    ledBg:SetColorTexture(0.02, 0.03, 0.06, 0.95)
+
+    local led = btn:CreateTexture(nil, "OVERLAY")
+    led:SetSize(7, 7)
+    led:SetPoint("CENTER", ledBg, "CENTER", 0, 0)
+    led:SetColorTexture(0.28, 0.33, 0.44, 0.8)
+    btn.led = led
+
+    local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("LEFT", ledBg, "RIGHT", 7, 0)
+    lbl:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    lbl:SetJustifyH("LEFT")
+    lbl:SetText(text)
+    lbl:SetTextColor(0.72, 0.77, 0.86)
+    btn.label = lbl
+    btn._active = false
+
+    btn.SetActiveStyle = function(self, active, accentColor)
+        self._active = active
+        local acc = accentColor or COL_TEAL
+        self._accent = acc
+        if active then
+            self:SetBackdropColor(acc[1] * 0.14, acc[2] * 0.14, acc[3] * 0.14, 0.95)
+            self:SetBackdropBorderColor(acc[1], acc[2], acc[3], 0.78)
+            self.led:SetColorTexture(acc[1], acc[2], acc[3], 1.0)
+            self.label:SetTextColor(0.95, 0.97, 1.0)
+        else
+            self:SetBackdropColor(0.045, 0.068, 0.132, 0.92)
+            self:SetBackdropBorderColor(0.17, 0.22, 0.34, 0.65)
+            self.led:SetColorTexture(0.26, 0.31, 0.42, 0.85)
+            self.label:SetTextColor(0.64, 0.70, 0.80)
+        end
+    end
+
+    btn:SetScript("OnEnter", function(self)
+        if not self._active then
+            self:SetBackdropColor(0.085, 0.125, 0.225, 0.96)
+            self:SetBackdropBorderColor(0.38, 0.46, 0.64, 0.85)
+            self.label:SetTextColor(0.92, 0.95, 1.0)
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self:SetActiveStyle(self._active, self._accent)
+    end)
+
+    return btn
+end
+
+-- Polestar-Style Underline Tab (borderless text with 2px luminous bottom indicator)
+local function CreateUnderlineTab(parent, width, height, text)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(width, height)
+
+    local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("CENTER", 0, 2)
+    lbl:SetText(text)
+    lbl:SetTextColor(0.62, 0.68, 0.78)
+    btn.label = lbl
+
+    local line = btn:CreateTexture(nil, "OVERLAY")
+    line:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 4, 0)
+    line:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -4, 0)
+    line:SetHeight(2)
+    line:SetColorTexture(0, 0, 0, 0)
+    btn.line = line
+    btn._active = false
+
+    btn.SetActiveStyle = function(self, active, accentColor)
+        self._active = active
+        local acc = accentColor or COL_GOLD
+        self._accent = acc
+        if active then
+            self.line:SetColorTexture(acc[1], acc[2], acc[3], 1.0)
+            self.label:SetTextColor(1.0, 0.98, 0.94)
+        else
+            self.line:SetColorTexture(0, 0, 0, 0)
+            self.label:SetTextColor(0.60, 0.66, 0.76)
+        end
+    end
+
+    btn:SetScript("OnEnter", function(self)
+        if not self._active then
+            self.label:SetTextColor(0.90, 0.93, 0.98)
+            self.line:SetColorTexture(0.45, 0.52, 0.65, 0.55)
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self:SetActiveStyle(self._active, self._accent)
+    end)
+
+    return btn
+end
+
 -- Main Window
 local frame = CreateFrame("Frame", "MagicMagnatUIFrame", UIParent, "BackdropTemplate")
 frame:SetSize(490, 548)
@@ -127,10 +281,10 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.0  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.1  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-playerBadge:SetPoint("RIGHT", header, "RIGHT", -38, 0)
+playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
 playerBadge:SetTextColor(0.85, 0.88, 0.95)
 
 -- Close Button
@@ -138,78 +292,105 @@ local closeBtn = CreatePillButton(header, 24, 24, "X")
 closeBtn:SetPoint("RIGHT", header, "RIGHT", -10, 0)
 closeBtn:SetScript("OnClick", function() frame:Hide() end)
 
--- Options Panel (Difficulty Mode + Toggles + Quick Actions)
+-- Cosmic Control Deck (Unified Segmented Difficulty + LED Toggles + Clean Action Bar)
 local optBox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 optBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -10)
 optBox:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -10, -10)
-optBox:SetHeight(128)
-ApplyBox(optBox, { 0.048, 0.072, 0.138, 0.95 }, COL_BORDER_DIM)
+optBox:SetHeight(124)
+ApplyBox(optBox, { 0.042, 0.064, 0.125, 0.96 }, { 0.24, 0.30, 0.44, 0.55 })
 
 local modeTitle = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-modeTitle:SetPoint("TOPLEFT", optBox, "TOPLEFT", 10, -8)
-modeTitle:SetText(isSpanish and "|cFFE8C258Dificultad de misiones:|r" or "|cFFE8C258Quest Difficulty Filter:|r")
+modeTitle:SetPoint("TOPLEFT", optBox, "TOPLEFT", 11, -8)
+modeTitle:SetText(isSpanish and "|cFF8E9BB0FILTRO DE DIFICULTAD|r" or "|cFF8E9BB0QUEST DIFFICULTY|r")
 
-local btnModeNormal = CreatePillButton(optBox, 144, 24, isSpanish and "Verdes + Amarillas" or "Green + Yellow")
-btnModeNormal:SetPoint("TOPLEFT", modeTitle, "BOTTOMLEFT", 0, -6)
+-- Unified recessed segmented track for the 3 difficulty modes
+local segTrack = CreateFrame("Frame", nil, optBox, "BackdropTemplate")
+segTrack:SetPoint("TOPLEFT", optBox, "TOPLEFT", 10, -24)
+segTrack:SetPoint("TOPRIGHT", optBox, "TOPRIGHT", -10, -24)
+segTrack:SetHeight(26)
+ApplyBox(segTrack, { 0.022, 0.034, 0.072, 0.98 }, { 0.20, 0.26, 0.38, 0.80 })
+
+local btnModeNormal = CreateSegmentButton(segTrack, 148, 24, isSpanish and "Verdes + Amarillas" or "Green + Yellow")
+btnModeNormal:SetPoint("LEFT", segTrack, "LEFT", 1, 0)
 btnModeNormal._accent = COL_GOLD
 
-local btnModeOrange = CreatePillButton(optBox, 144, 24, isSpanish and "+ Naranjas (+4)" or "+ Orange (+4)")
-btnModeOrange:SetPoint("LEFT", btnModeNormal, "RIGHT", 6, 0)
+local btnModeOrange = CreateSegmentButton(segTrack, 148, 24, isSpanish and "+ Naranjas (+4)" or "+ Orange (+4)")
+btnModeOrange:SetPoint("LEFT", btnModeNormal, "RIGHT", 1, 0)
 btnModeOrange._accent = { 1.0, 0.55, 0.18, 1.0 }
 
-local btnModeAll = CreatePillButton(optBox, 144, 24, isSpanish and "Completista (+Grises)" or "All (+Grey)")
-btnModeAll:SetPoint("LEFT", btnModeOrange, "RIGHT", 6, 0)
+local btnModeAll = CreateSegmentButton(segTrack, 148, 24, isSpanish and "Completista (+Grises)" or "All (+Grey)")
+btnModeAll:SetPoint("LEFT", btnModeOrange, "RIGHT", 1, 0)
 btnModeAll._accent = COL_TEAL
 
--- Row 2 of options: Auto-Open + Auto-Arrow ("While you're here") + Elites
-local btnAuto = CreatePillButton(optBox, 144, 24, "")
-btnAuto:SetPoint("TOPLEFT", btnModeNormal, "BOTTOMLEFT", 0, -8)
+-- Row 2: LED Indicator Toggles
+local btnAuto = CreateLedToggle(optBox, 146, 24, isSpanish and "Auto-abrir zona" or "Auto-open zone")
+btnAuto:SetPoint("TOPLEFT", segTrack, "BOTTOMLEFT", 0, -9)
 btnAuto._accent = COL_TEAL
 
-local btnAutoHere = CreatePillButton(optBox, 144, 24, "")
-btnAutoHere:SetPoint("LEFT", btnAuto, "RIGHT", 6, 0)
+local btnAutoHere = CreateLedToggle(optBox, 146, 24, isSpanish and "Flecha cerca" or "Here arrow")
+btnAutoHere:SetPoint("LEFT", btnAuto, "RIGHT", 5, 0)
 btnAutoHere._accent = COL_GOLD
 
-local btnElites = CreatePillButton(optBox, 144, 24, "")
-btnElites:SetPoint("LEFT", btnAutoHere, "RIGHT", 6, 0)
+local btnElites = CreateLedToggle(optBox, 146, 24, "Opt / Elites")
+btnElites:SetPoint("LEFT", btnAutoHere, "RIGHT", 5, 0)
 btnElites._accent = { 0.74, 0.55, 1.0, 1.0 }
 
--- Row 3 of options: Open Current Guide + Abandon Current Zone Quests
-local btnOpenCur = CreatePillButton(optBox, 219, 24, isSpanish and "Abrir guia actual" or "Open current guide")
-btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -8)
+-- Subtle hairline divider before actions
+local actDiv = optBox:CreateTexture(nil, "ARTWORK")
+actDiv:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -6)
+actDiv:SetPoint("TOPRIGHT", btnElites, "BOTTOMRIGHT", 0, -6)
+actDiv:SetHeight(1)
+actDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
+
+-- Row 3: Primary Gold CTA + Subtle Ghost Danger Action
+local btnOpenCur = CreatePillButton(optBox, 222, 24, isSpanish and "Abrir guia actual  >" or "Open current guide  >")
+btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -12)
 btnOpenCur._accent = COL_GOLD
 btnOpenCur:SetActiveStyle(true, COL_GOLD)
 
 local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
-local btnAbandonZone = CreatePillButton(optBox, 219, 24, isSpanish and "Abandonar misiones de este mapa" or "Abandon current zone quests")
+local btnAbandonZone = CreatePillButton(optBox, 220, 24, isSpanish and "Abandonar misiones de este mapa" or "Abandon current zone quests")
 btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
 btnAbandonZone._accent = COL_DANGER
-btnAbandonZone:SetActiveStyle(true, COL_DANGER)
+-- Subtle ghost danger styling (quiet by default, vivid crimson on hover)
+btnAbandonZone:SetBackdropColor(0.14, 0.055, 0.065, 0.75)
+btnAbandonZone:SetBackdropBorderColor(0.55, 0.22, 0.22, 0.65)
+btnAbandonZone.label:SetTextColor(0.86, 0.56, 0.56)
+btnAbandonZone:SetScript("OnEnter", function(self)
+    self:SetBackdropColor(0.32, 0.09, 0.10, 0.98)
+    self:SetBackdropBorderColor(0.95, 0.38, 0.34, 1.0)
+    self.label:SetTextColor(1.0, 0.82, 0.82)
+end)
+btnAbandonZone:SetScript("OnLeave", function(self)
+    self:SetBackdropColor(0.14, 0.055, 0.065, 0.75)
+    self:SetBackdropBorderColor(0.55, 0.22, 0.22, 0.65)
+    self.label:SetTextColor(0.86, 0.56, 0.56)
+end)
 
--- Tabs Row: [ Radar de Mapas ]  [ Mis Misiones Aqui ]  + Sort Toggle
+-- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill
 local currentTab = "radar" -- "radar" | "active"
 
-local btnTabRadar = CreatePillButton(frame, 144, 22, "")
-btnTabRadar:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -7)
+local btnTabRadar = CreateUnderlineTab(frame, 146, 24, "")
+btnTabRadar:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -8)
 btnTabRadar._accent = COL_GOLD
 
-local btnTabActive = CreatePillButton(frame, 148, 22, "")
-btnTabActive:SetPoint("LEFT", btnTabRadar, "RIGHT", 6, 0)
+local btnTabActive = CreateUnderlineTab(frame, 152, 24, "")
+btnTabActive:SetPoint("LEFT", btnTabRadar, "RIGHT", 4, 0)
 btnTabActive._accent = COL_TEAL
 
-local btnSortMode = CreatePillButton(frame, 150, 22, "")
-btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -7)
+local btnSortMode = CreatePillButton(frame, 148, 21, "")
+btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -9)
 btnSortMode._accent = COL_GOLD
 
 local COL_READY = { 0.27, 0.88, 0.45, 1.00 }
-local btnTurnInReady = CreatePillButton(frame, 150, 22, "")
-btnTurnInReady:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -7)
+local btnTurnInReady = CreatePillButton(frame, 148, 21, "")
+btnTurnInReady:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -9)
 btnTurnInReady._accent = COL_READY
 btnTurnInReady:Hide()
 
 -- Scroll Container
 local scrollBg = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-scrollBg:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -34)
+scrollBg:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -35)
 scrollBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 40)
 ApplyBox(scrollBg, { 0.028, 0.042, 0.088, 0.95 }, COL_BORDER_DIM)
 
@@ -568,14 +749,9 @@ local function RefreshUI()
     btnModeOrange:SetActiveStyle(cfg.mode == "orange", { 1.0, 0.55, 0.18, 1.0 })
     btnModeAll:SetActiveStyle(cfg.mode == "all", COL_TEAL)
 
-    -- Update Toggle buttons
-    btnAuto.label:SetText((isSpanish and "Auto-abrir: " or "Auto-open: ") .. (cfg.autoOpen and "ON" or "OFF"))
+    -- Update LED Toggle buttons (lit dot indicates ON/OFF cleanly)
     btnAuto:SetActiveStyle(cfg.autoOpen, COL_TEAL)
-
-    btnAutoHere.label:SetText((isSpanish and "Flecha cerca: " or "Here arrow: ") .. (cfg.autoAimHere and "ON" or "OFF"))
     btnAutoHere:SetActiveStyle(cfg.autoAimHere, COL_GOLD)
-
-    btnElites.label:SetText((isSpanish and "Opt / Elites: " or "Opt / Elites: ") .. (cfg.elites and "ON" or "OFF"))
     btnElites:SetActiveStyle(cfg.elites, { 0.74, 0.55, 1.0, 1.0 })
 
     -- Update Sort Mode pill

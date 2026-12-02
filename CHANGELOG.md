@@ -4,6 +4,17 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.4.1] - 2026-12-02
+
+### Changed
+- **Refined Cosmic Control Deck UI (`/mg`):**
+  - Replaced the 3 separate difficulty boxes with a unified recessed **Segmented Control Track** featuring a 2px luminous top accent bar for the active mode.
+  - Upgraded `Auto-open zone`, `Here arrow`, and `Opt / Elites` into sleek **LED Indicator Toggles** (glowing status dot + clean label, removing `ON/OFF` text clutter).
+  - Styled `Abandon current zone quests` as a subtle ghost danger button (quiet at rest, vivid crimson on hover) next to the primary champagne-gold `Open current guide >` button with a thin hairline divider above.
+  - Upgraded `Map Radar` and `Active Here` into borderless **Polestar-style Underline Tabs** with a 2px glowing bottom bar.
+
+---
+
 ## [1.4.0] - 2026-12-02
 
 ### Added
