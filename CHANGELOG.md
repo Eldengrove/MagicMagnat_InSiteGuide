@@ -4,6 +4,23 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.4.0] - 2026-12-02
+
+### Added
+- **Rich Hover Tooltips on Every Map Radar Card:** Hovering over any zone in `/mg` before traveling there now displays:
+  - **Real Zone Completion Progress** (e.g., `Progress: 14 / 34 (41%)`).
+  - **Active Quests Reminder:** Highlights in bright cyan if you already have quests in your Quest Log belonging to that zone (e.g., `You already have 3 active quests in this zone!`).
+  - **Hidden Quests Breakdown:** Exact counts hidden by your current filters (`Opt / Elites`, `High-level`, `Grey`, and `Missing pre`).
+- **Ready-to-Turn-In Highlight & 1-Click `Turn in ready` (`Entregar listas`) Button:**
+  - When you finish quests in your current zone, the `Active Here` tab pill lights up in emerald showing how many are ready (e.g., `Active Here (4 | 2!)`).
+  - A dedicated emerald **`Turn in ready (N)`** button appears in the `Active Here` tab that immediately jumps Polestar's guide and 3D arrow straight to your first ready turn-in.
+  - The **Minimap Button tooltip** now also displays how many quests are ready to turn in right in your current zone.
+
+### Why this update?
+Makes deciding your next zone completely transparent before you spend time traveling, prevents forgetting quests you already accepted for another map, and gives you an instant one-click path back to town once you have completed quests ready to hand in.
+
+---
+
 ## [1.3.0] - 2026-12-02
 
 ### Added

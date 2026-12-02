@@ -127,7 +127,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.3.0  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.0  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -38, 0)
@@ -200,6 +200,12 @@ btnTabActive._accent = COL_TEAL
 local btnSortMode = CreatePillButton(frame, 150, 22, "")
 btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -7)
 btnSortMode._accent = COL_GOLD
+
+local COL_READY = { 0.27, 0.88, 0.45, 1.00 }
+local btnTurnInReady = CreatePillButton(frame, 150, 22, "")
+btnTurnInReady:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -7)
+btnTurnInReady._accent = COL_READY
+btnTurnInReady:Hide()
 
 -- Scroll Container
 local scrollBg = CreateFrame("Frame", nil, frame, "BackdropTemplate")
@@ -307,12 +313,55 @@ local function GetOrCreateRow(index)
     row:SetScript("OnEnter", function(self)
         self:SetBackdropColor(COL_CARD_HOVER[1], COL_CARD_HOVER[2], COL_CARD_HOVER[3], COL_CARD_HOVER[4])
         self:SetBackdropBorderColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.90)
+        local meta = self._meta
+        local bd = meta and MM.GetZoneHiddenBreakdown and MM.GetZoneHiddenBreakdown(meta) or nil
+        if meta and bd then
+            local totalQ = #meta.quests
+            local pct = (totalQ > 0) and math.floor((bd.done / totalQ) * 100 + 0.5) or 0
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(string.format("|cFFE8C258%s|r  |cFF9AA4B2[%d-%d]|r", meta.zoneName, meta.minLevel, meta.maxLevel))
+            if isSpanish then
+                GameTooltip:AddLine(string.format("Progreso: |cFFFFFFFF%d / %d|r (%d%%)", bd.done, totalQ, pct), 0.9, 0.9, 0.9)
+                if bd.active > 0 then
+                    GameTooltip:AddLine(string.format("|cFF46DCC8Ya tienes %d misiones activas en esta zona!|r", bd.active))
+                end
+                GameTooltip:AddLine(string.format("Disponibles ahora: |cFF44FF44%d|r", bd.avail), 0.9, 0.9, 0.9)
+                if (bd.opt + bd.high + bd.grey + bd.pre) > 0 then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("|cFFE8C258Ocultas por tus filtros:|r")
+                    if bd.opt > 0  then GameTooltip:AddLine(string.format("  Opt / Elites: |cFFBB88FF%d|r", bd.opt), 0.85, 0.85, 0.85) end
+                    if bd.high > 0 then GameTooltip:AddLine(string.format("  Nivel alto: |cFFFF8020%d|r", bd.high), 0.85, 0.85, 0.85) end
+                    if bd.grey > 0 then GameTooltip:AddLine(string.format("  Grises: |cFF999999%d|r", bd.grey), 0.85, 0.85, 0.85) end
+                    if bd.pre > 0  then GameTooltip:AddLine(string.format("  Cadena previa: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85) end
+                end
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("|cFF46DCC8Clic:|r abrir guia de esta zona en Polestar", 0.75, 0.85, 0.95)
+            else
+                GameTooltip:AddLine(string.format("Progress: |cFFFFFFFF%d / %d|r (%d%%)", bd.done, totalQ, pct), 0.9, 0.9, 0.9)
+                if bd.active > 0 then
+                    GameTooltip:AddLine(string.format("|cFF46DCC8You already have %d active quests in this zone!|r", bd.active))
+                end
+                GameTooltip:AddLine(string.format("Available now: |cFF44FF44%d|r", bd.avail), 0.9, 0.9, 0.9)
+                if (bd.opt + bd.high + bd.grey + bd.pre) > 0 then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("|cFFE8C258Hidden by your filters:|r")
+                    if bd.opt > 0  then GameTooltip:AddLine(string.format("  Opt / Elites: |cFFBB88FF%d|r", bd.opt), 0.85, 0.85, 0.85) end
+                    if bd.high > 0 then GameTooltip:AddLine(string.format("  High-level: |cFFFF8020%d|r", bd.high), 0.85, 0.85, 0.85) end
+                    if bd.grey > 0 then GameTooltip:AddLine(string.format("  Grey: |cFF999999%d|r", bd.grey), 0.85, 0.85, 0.85) end
+                    if bd.pre > 0  then GameTooltip:AddLine(string.format("  Missing pre: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85) end
+                end
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("|cFF46DCC8Click:|r open this zone's guide in Polestar", 0.75, 0.85, 0.95)
+            end
+            GameTooltip:Show()
+        end
     end)
     row:SetScript("OnLeave", function(self)
         local bg = self._isSame and COL_CARD_SAME or COL_CARD
         self:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
         local br = self._isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
         self:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
+        GameTooltip:Hide()
     end)
 
     rowPool[index] = row
@@ -548,12 +597,28 @@ local function RefreshUI()
     local ranked = MM.GetRankedZones(myFac, curCont, cfg.sameContFirst)
     local activeHere, curZoneName = GetCurrentZoneActiveQuestsDetailed()
 
+    local readyCount = 0
+    local firstReadyQuest = nil
+    for _, q in ipairs(activeHere) do
+        if q.isComplete then
+            readyCount = readyCount + 1
+            if not firstReadyQuest then firstReadyQuest = q end
+        end
+    end
+
     -- Update Tab pills
     btnTabRadar.label:SetText(string.format(isSpanish and "Radar de Mapas (%d)" or "Map Radar (%d)", #ranked))
     btnTabRadar:SetActiveStyle(currentTab == "radar", COL_GOLD)
 
-    btnTabActive.label:SetText(string.format(isSpanish and "Mis Misiones (%d)" or "Active Here (%d)", #activeHere))
-    btnTabActive:SetActiveStyle(currentTab == "active", COL_TEAL)
+    if readyCount > 0 then
+        btnTabActive.label:SetText(string.format(
+            isSpanish and "Mis Misiones (%d | |cFF44FF44%d!|r)" or "Active Here (%d | |cFF44FF44%d!|r)",
+            #activeHere, readyCount
+        ))
+    else
+        btnTabActive.label:SetText(string.format(isSpanish and "Mis Misiones (%d)" or "Active Here (%d)", #activeHere))
+    end
+    btnTabActive:SetActiveStyle(currentTab == "active", readyCount > 0 and COL_READY or COL_TEAL)
 
     -- Hide all pooled rows first
     for _, r in ipairs(rowPool) do r:Hide() end
@@ -563,6 +628,7 @@ local function RefreshUI()
     local yOffset = 0
     if currentTab == "radar" then
         btnSortMode:Show()
+        btnTurnInReady:Hide()
         for i, m in ipairs(ranked) do
             local row = GetOrCreateRow(i)
             row:ClearAllPoints()
@@ -570,6 +636,7 @@ local function RefreshUI()
 
             local isSame = (curCont ~= nil and m.continent == curCont)
             row._isSame = isSame
+            row._meta = m
             local bg = isSame and COL_CARD_SAME or COL_CARD
             local br = isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
             row:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
@@ -612,6 +679,25 @@ local function RefreshUI()
         end
     else
         btnSortMode:Hide()
+        if readyCount > 0 and firstReadyQuest then
+            btnTurnInReady.label:SetText(string.format(
+                isSpanish and "Entregar listas (%d)" or "Turn in ready (%d)",
+                readyCount
+            ))
+            btnTurnInReady:SetActiveStyle(true, COL_READY)
+            btnTurnInReady:SetScript("OnClick", function()
+                local ok = MM.JumpToQuestInCurrentZone(firstReadyQuest.id, true)
+                if ok then
+                    DEFAULT_CHAT_FRAME:AddMessage(string.format(
+                        isSpanish and "|cFFFFB020[Magic Magnat]|r Yendo a entregar: |cFF44FF44%s|r" or "|cFFFFB020[Magic Magnat]|r Heading to turn in: |cFF44FF44%s|r",
+                        firstReadyQuest.title
+                    ))
+                end
+            end)
+            btnTurnInReady:Show()
+        else
+            btnTurnInReady:Hide()
+        end
         if #activeHere == 0 then
             emptyActiveText:SetText(isSpanish
                 and ("No tienes misiones activas en " .. (curZoneName ~= "" and curZoneName or "este mapa") .. ".")
@@ -1050,6 +1136,17 @@ miniBtn:SetScript("OnEnter", function(self)
             isSpanish and "%s: |cFFFFD040%d|r misiones disponibles" or "%s: |cFFFFD040%d|r quests available",
             meta.zoneName, meta.lastTotal or 0
         ), 0.9, 0.9, 0.9)
+    end
+    local activeList = GetCurrentZoneActiveQuestsDetailed()
+    local rdy = 0
+    for _, q in ipairs(activeList) do
+        if q.isComplete then rdy = rdy + 1 end
+    end
+    if rdy > 0 then
+        GameTooltip:AddLine(string.format(
+            isSpanish and "|cFF44FF44%d misiones listas para entregar aqui!|r" or "|cFF44FF44%d quests ready to turn in here!|r",
+            rdy
+        ))
     end
     GameTooltip:AddLine(" ")
     if isSpanish then
