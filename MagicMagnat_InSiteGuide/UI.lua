@@ -127,7 +127,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.2.1  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.3.0  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -38, 0)
@@ -186,18 +186,24 @@ btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
 btnAbandonZone._accent = COL_DANGER
 btnAbandonZone:SetActiveStyle(true, COL_DANGER)
 
--- Zone Radar Header + Clickable Sort Toggle
-local radarHeader = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-radarHeader:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 2, -11)
-radarHeader:SetTextColor(0.91, 0.76, 0.34)
+-- Tabs Row: [ Radar de Mapas ]  [ Mis Misiones Aqui ]  + Sort Toggle
+local currentTab = "radar" -- "radar" | "active"
 
-local btnSortMode = CreatePillButton(frame, 152, 20, "")
-btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -6)
+local btnTabRadar = CreatePillButton(frame, 144, 22, "")
+btnTabRadar:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -7)
+btnTabRadar._accent = COL_GOLD
+
+local btnTabActive = CreatePillButton(frame, 148, 22, "")
+btnTabActive:SetPoint("LEFT", btnTabRadar, "RIGHT", 6, 0)
+btnTabActive._accent = COL_TEAL
+
+local btnSortMode = CreatePillButton(frame, 150, 22, "")
+btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -7)
 btnSortMode._accent = COL_GOLD
 
 -- Scroll Container
 local scrollBg = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-scrollBg:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -30)
+scrollBg:SetPoint("TOPLEFT", optBox, "BOTTOMLEFT", 0, -34)
 scrollBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 40)
 ApplyBox(scrollBg, { 0.028, 0.042, 0.088, 0.95 }, COL_BORDER_DIM)
 
@@ -313,6 +319,191 @@ local function GetOrCreateRow(index)
     return row
 end
 
+-- Helper: get rich active quests for the current zone (with level, completion state, and live objectives)
+local function GetCurrentZoneActiveQuestsDetailed()
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local curMeta = MM.GetZoneMetaByFacMap(myFac, curMap)
+    local curZoneName = (curMeta and curMeta.zoneName) or (GetRealZoneText and GetRealZoneText()) or ""
+    local metaQuests = (curMeta and curMeta.questLevels) or {}
+
+    local list = {}
+    local seen = {}
+
+    local function readObjectives(qId)
+        local objs = {}
+        local doneCount, totalCount = 0, 0
+        if C_QuestLog and C_QuestLog.GetQuestObjectives then
+            local ok, res = pcall(C_QuestLog.GetQuestObjectives, qId)
+            if ok and type(res) == "table" then
+                for _, o in ipairs(res) do
+                    if o and o.text then
+                        objs[#objs + 1] = { text = o.text, finished = o.finished == true }
+                        if o.numRequired and o.numRequired > 0 then
+                            doneCount = doneCount + (o.numFulfilled or 0)
+                            totalCount = totalCount + o.numRequired
+                        end
+                    end
+                end
+            end
+        end
+        return objs, doneCount, totalCount
+    end
+
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
+        local num = C_QuestLog.GetNumQuestLogEntries() or 0
+        local currentHeader = ""
+        for i = 1, num do
+            local info = C_QuestLog.GetInfo(i)
+            if info then
+                if info.isHeader then
+                    currentHeader = info.title or ""
+                elseif info.questID and info.questID > 0 and not info.isHidden then
+                    local qId = info.questID
+                    if not seen[qId] and (metaQuests[qId] or (curZoneName ~= "" and currentHeader == curZoneName)) then
+                        seen[qId] = true
+                        local isComplete = C_QuestLog.IsComplete and C_QuestLog.IsComplete(qId) == true
+                        local objs, dCnt, tCnt = readObjectives(qId)
+                        list[#list + 1] = {
+                            id         = qId,
+                            title      = info.title or tostring(qId),
+                            level      = info.level or metaQuests[qId] or 0,
+                            isComplete = isComplete,
+                            objs       = objs,
+                            doneCount  = dCnt,
+                            totalCount = tCnt,
+                        }
+                    end
+                end
+            end
+        end
+    elseif GetNumQuestLogEntries and GetQuestLogTitle then
+        local num = GetNumQuestLogEntries() or 0
+        local currentHeader = ""
+        for i = 1, num do
+            local title, level, _, isHeader, _, isComplete, _, qId = GetQuestLogTitle(i)
+            if isHeader then
+                currentHeader = title or ""
+            elseif qId and qId > 0 then
+                if not seen[qId] and (metaQuests[qId] or (curZoneName ~= "" and currentHeader == curZoneName)) then
+                    seen[qId] = true
+                    local objs, dCnt, tCnt = readObjectives(qId)
+                    list[#list + 1] = {
+                        id         = qId,
+                        title      = title or tostring(qId),
+                        level      = level or metaQuests[qId] or 0,
+                        isComplete = (isComplete == 1 or isComplete == true),
+                        objs       = objs,
+                        doneCount  = dCnt,
+                        totalCount = tCnt,
+                    }
+                end
+            end
+        end
+    end
+
+    -- Ready-to-turn-in quests first, then by title
+    table.sort(list, function(a, b)
+        if a.isComplete ~= b.isComplete then return a.isComplete end
+        return a.title < b.title
+    end)
+    return list, curZoneName
+end
+
+local function GetQuestLevelColorHex(qlvl, playerLvl)
+    if not qlvl or qlvl <= 0 then return "FF9AA4B2" end
+    local greyMax = MM.GetGreyMaxLevel and MM.GetGreyMaxLevel(playerLvl) or 0
+    if qlvl <= greyMax then return "FF888888"
+    elseif qlvl <= (playerLvl - 3) then return "FF44FF44"
+    elseif qlvl <= (playerLvl + 2) then return "FFFFFF00"
+    elseif qlvl <= (playerLvl + 4) then return "FFFF8020"
+    else return "FFFF4444" end
+end
+
+local emptyActiveText = scrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+emptyActiveText:SetPoint("TOP", scrollChild, "TOP", 0, -40)
+emptyActiveText:SetWidth(380)
+emptyActiveText:SetJustifyH("CENTER")
+emptyActiveText:SetTextColor(0.58, 0.65, 0.75)
+emptyActiveText:Hide()
+
+-- Pool of reusable active-quest row cards (Tab 2: Active Here)
+local activeRowPool = {}
+local function GetOrCreateActiveRow(index)
+    local row = activeRowPool[index]
+    if row then return row end
+
+    row = CreateFrame("Button", nil, scrollChild, "BackdropTemplate")
+    row:SetSize(428, 36)
+    ApplyBox(row, COL_CARD, { 0.16, 0.22, 0.34, 0.65 })
+
+    local lvlTag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lvlTag:SetPoint("LEFT", row, "LEFT", 8, 0)
+    lvlTag:SetWidth(32)
+    lvlTag:SetJustifyH("CENTER")
+    row.lvlTag = lvlTag
+
+    local titleLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    titleLbl:SetPoint("LEFT", lvlTag, "RIGHT", 4, 0)
+    titleLbl:SetWidth(205)
+    titleLbl:SetJustifyH("LEFT")
+    titleLbl:SetWordWrap(false)
+    row.titleLbl = titleLbl
+
+    local delBtn = CreatePillButton(row, 24, 22, "X")
+    delBtn:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    delBtn._accent = COL_DANGER
+    delBtn:SetActiveStyle(true, COL_DANGER)
+    row.delBtn = delBtn
+
+    local goBtn = CreatePillButton(row, 44, 22, isSpanish and "Ir" or "Go")
+    goBtn:SetPoint("RIGHT", delBtn, "LEFT", -5, 0)
+    goBtn._accent = COL_GOLD
+    goBtn:SetActiveStyle(true, COL_GOLD)
+    row.goBtn = goBtn
+
+    local statusLbl = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    statusLbl:SetPoint("RIGHT", goBtn, "LEFT", -10, 0)
+    statusLbl:SetWidth(86)
+    statusLbl:SetJustifyH("RIGHT")
+    row.statusLbl = statusLbl
+
+    row:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(COL_CARD_HOVER[1], COL_CARD_HOVER[2], COL_CARD_HOVER[3], COL_CARD_HOVER[4])
+        self:SetBackdropBorderColor(COL_TEAL[1], COL_TEAL[2], COL_TEAL[3], 0.90)
+        local q = self._qData
+        if q then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("|cFFE8C258" .. q.title .. "|r  |cFF9AA4B2(Lv. " .. tostring(q.level) .. ")|r")
+            if q.isComplete then
+                GameTooltip:AddLine(isSpanish and "|cFF44FF44Lista para entregar!|r" or "|cFF44FF44Ready to turn in!|r")
+            end
+            if type(q.objs) == "table" and #q.objs > 0 then
+                for _, o in ipairs(q.objs) do
+                    if o.finished then
+                        GameTooltip:AddLine("  |cFF44FF44[OK]|r " .. o.text, 0.7, 0.95, 0.7, true)
+                    else
+                        GameTooltip:AddLine("  - " .. o.text, 0.9, 0.9, 0.9, true)
+                    end
+                end
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(isSpanish and "|cFF46DCC8Clic o 'Ir':|r apunta la flecha de Polestar a esta mision" or "|cFF46DCC8Click or 'Go':|r jump Polestar's arrow to this quest", 0.75, 0.85, 0.95)
+            GameTooltip:Show()
+        end
+    end)
+    row:SetScript("OnLeave", function(self)
+        local bg = self._isDone and { 0.06, 0.14, 0.10, 0.92 } or COL_CARD
+        local br = self._isDone and { 0.27, 0.86, 0.55, 0.55 } or { 0.16, 0.22, 0.34, 0.65 }
+        self:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
+        self:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
+        GameTooltip:Hide()
+    end)
+
+    activeRowPool[index] = row
+    return row
+end
+
 -- Refresh entire UI state + zone list
 local function RefreshUI()
     local cfg = MM.GetSettings()
@@ -355,64 +546,133 @@ local function RefreshUI()
     local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local curCont = MM.GetContinentKey(curMap)
     local ranked = MM.GetRankedZones(myFac, curCont, cfg.sameContFirst)
+    local activeHere, curZoneName = GetCurrentZoneActiveQuestsDetailed()
 
-    radarHeader:SetText(string.format(
-        isSpanish and "RADAR DE MAPAS (%d zonas con misiones)" or "MAP RADAR (%d zones with quests)",
-        #ranked
-    ))
+    -- Update Tab pills
+    btnTabRadar.label:SetText(string.format(isSpanish and "Radar de Mapas (%d)" or "Map Radar (%d)", #ranked))
+    btnTabRadar:SetActiveStyle(currentTab == "radar", COL_GOLD)
+
+    btnTabActive.label:SetText(string.format(isSpanish and "Mis Misiones (%d)" or "Active Here (%d)", #activeHere))
+    btnTabActive:SetActiveStyle(currentTab == "active", COL_TEAL)
 
     -- Hide all pooled rows first
-    for _, r in ipairs(rowPool) do
-        r:Hide()
-    end
+    for _, r in ipairs(rowPool) do r:Hide() end
+    for _, r in ipairs(activeRowPool) do r:Hide() end
+    emptyActiveText:Hide()
 
     local yOffset = 0
-    for i, m in ipairs(ranked) do
-        local row = GetOrCreateRow(i)
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -yOffset)
+    if currentTab == "radar" then
+        btnSortMode:Show()
+        for i, m in ipairs(ranked) do
+            local row = GetOrCreateRow(i)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -yOffset)
 
-        local isSame = (curCont ~= nil and m.continent == curCont)
-        row._isSame = isSame
-        local bg = isSame and COL_CARD_SAME or COL_CARD
-        local br = isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
-        row:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
-        row:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
+            local isSame = (curCont ~= nil and m.continent == curCont)
+            row._isSame = isSame
+            local bg = isSame and COL_CARD_SAME or COL_CARD
+            local br = isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
+            row:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
+            row:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
 
-        local cTag = MM.FormatContinentTag(m.continent) or "--"
-        if isSame then
-            row.contTag:SetText("|cFFE8C258[" .. cTag .. "]|r")
-        else
-            row.contTag:SetText("|cFF6F7E99[" .. cTag .. "]|r")
+            local cTag = MM.FormatContinentTag(m.continent) or "--"
+            if isSame then
+                row.contTag:SetText("|cFFE8C258[" .. cTag .. "]|r")
+            else
+                row.contTag:SetText("|cFF6F7E99[" .. cTag .. "]|r")
+            end
+
+            if m.zone == curMap then
+                row.nameLbl:SetText("|cFF46DCC8" .. m.zoneName .. "|r")
+            else
+                row.nameLbl:SetText("|cFFFFFFFF" .. m.zoneName .. "|r")
+            end
+
+            row.lvlLbl:SetText(string.format("[%d-%d]", m.minLevel, m.maxLevel))
+
+            local parts = {}
+            if (m.lastOrange or 0) > 0 then parts[#parts + 1] = "|cFFFF8020" .. m.lastOrange .. "|r" end
+            if (m.lastYellow or 0) > 0 then parts[#parts + 1] = "|cFFFFFF00" .. m.lastYellow .. "|r" end
+            if (m.lastGreen or 0) > 0 then parts[#parts + 1] = "|cFF44FF44" .. m.lastGreen .. "|r" end
+            if (m.lastGrey or 0) > 0 then parts[#parts + 1] = "|cFF999999" .. m.lastGrey .. "|r" end
+            row.countLbl:SetText(string.format("|cFFFFD040%d|r (%s)", m.lastTotal or 0, table.concat(parts, "/")))
+
+            local metaRef = m
+            local function openThis()
+                local ok = MM.OpenZoneGuideInPolestar(metaRef)
+                if ok then
+                    DEFAULT_CHAT_FRAME:AddMessage((isSpanish and "|cFFFFB020[Magic Magnat]|r Guia abierta: |cFFFFFFFF" or "|cFFFFB020[Magic Magnat]|r Opened guide: |cFFFFFFFF") .. metaRef.zoneName .. "|r")
+                end
+            end
+            row:SetScript("OnClick", openThis)
+            row.openBtn:SetScript("OnClick", openThis)
+
+            row:Show()
+            yOffset = yOffset + 38
         end
-
-        if m.zone == curMap then
-            row.nameLbl:SetText("|cFF46DCC8" .. m.zoneName .. "|r")
+    else
+        btnSortMode:Hide()
+        if #activeHere == 0 then
+            emptyActiveText:SetText(isSpanish
+                and ("No tienes misiones activas en " .. (curZoneName ~= "" and curZoneName or "este mapa") .. ".")
+                or  ("You have no active quests in " .. (curZoneName ~= "" and curZoneName or "this zone") .. "."))
+            emptyActiveText:Show()
+            yOffset = 80
         else
-            row.nameLbl:SetText("|cFFFFFFFF" .. m.zoneName .. "|r")
-        end
+            for i, q in ipairs(activeHere) do
+                local row = GetOrCreateActiveRow(i)
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -yOffset)
 
-        row.lvlLbl:SetText(string.format("[%d-%d]", m.minLevel, m.maxLevel))
+                row._qData = q
+                row._isDone = q.isComplete
+                local bg = q.isComplete and { 0.06, 0.14, 0.10, 0.92 } or COL_CARD
+                local br = q.isComplete and { 0.27, 0.86, 0.55, 0.55 } or { 0.16, 0.22, 0.34, 0.65 }
+                row:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
+                row:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
 
-        local parts = {}
-        if (m.lastOrange or 0) > 0 then parts[#parts + 1] = "|cFFFF8020" .. m.lastOrange .. "|r" end
-        if (m.lastYellow or 0) > 0 then parts[#parts + 1] = "|cFFFFFF00" .. m.lastYellow .. "|r" end
-        if (m.lastGreen or 0) > 0 then parts[#parts + 1] = "|cFF44FF44" .. m.lastGreen .. "|r" end
-        if (m.lastGrey or 0) > 0 then parts[#parts + 1] = "|cFF999999" .. m.lastGrey .. "|r" end
-        row.countLbl:SetText(string.format("|cFFFFD040%d|r (%s)", m.lastTotal or 0, table.concat(parts, "/")))
+                local hex = GetQuestLevelColorHex(q.level, lvl)
+                row.lvlTag:SetText("|c" .. hex .. "[" .. tostring(q.level) .. "]|r")
+                row.titleLbl:SetText("|cFFFFFFFF" .. q.title .. "|r")
 
-        local metaRef = m
-        local function openThis()
-            local ok = MM.OpenZoneGuideInPolestar(metaRef)
-            if ok then
-                DEFAULT_CHAT_FRAME:AddMessage((isSpanish and "|cFFFFB020[Magic Magnat]|r Guia abierta: |cFFFFFFFF" or "|cFFFFB020[Magic Magnat]|r Opened guide: |cFFFFFFFF") .. metaRef.zoneName .. "|r")
+                if q.isComplete then
+                    row.statusLbl:SetText(isSpanish and "|cFF44FF44Lista!|r" or "|cFF44FF44Ready!|r")
+                elseif q.totalCount and q.totalCount > 0 then
+                    row.statusLbl:SetText(string.format("|cFFFFD040%d/%d|r", q.doneCount or 0, q.totalCount))
+                else
+                    row.statusLbl:SetText(isSpanish and "|cFF9AA4B2En curso|r" or "|cFF9AA4B2Active|r")
+                end
+
+                local qRef = q
+                local function goThis()
+                    local ok, reason = MM.JumpToQuestInCurrentZone(qRef.id, qRef.isComplete)
+                    if ok then
+                        DEFAULT_CHAT_FRAME:AddMessage(string.format(
+                            isSpanish and "|cFFFFB020[Magic Magnat]|r Saltando a: |cFFFFFFFF%s|r" or "|cFFFFB020[Magic Magnat]|r Jumping to: |cFFFFFFFF%s|r",
+                            qRef.title
+                        ))
+                    else
+                        DEFAULT_CHAT_FRAME:AddMessage(string.format(
+                            isSpanish and "|cFFFFB020[Magic Magnat]|r '%s' es una mision fuera de ruta de Polestar (usa Free Mode si quieres guiarla)."
+                                      or  "|cFFFFB020[Magic Magnat]|r '%s' is outside Polestar's route data (use Free Mode to route it).",
+                            qRef.title
+                        ))
+                    end
+                end
+                row:SetScript("OnClick", goThis)
+                row.goBtn:SetScript("OnClick", goThis)
+
+                row.delBtn:SetScript("OnClick", function()
+                    local popup = StaticPopup_Show("MAGICMAGNAT_ABANDON_ONE", qRef.title)
+                    if popup then
+                        popup.data = { id = qRef.id, title = qRef.title }
+                    end
+                end)
+
+                row:Show()
+                yOffset = yOffset + 40
             end
         end
-        row:SetScript("OnClick", openThis)
-        row.openBtn:SetScript("OnClick", openThis)
-
-        row:Show()
-        yOffset = yOffset + 38
     end
 
     scrollChild:SetHeight(math.max(1, yOffset))
@@ -515,6 +775,45 @@ end)
 
 btnRefresh:SetScript("OnClick", function()
     RefreshUI()
+end)
+
+btnTabRadar:SetScript("OnClick", function()
+    currentTab = "radar"
+    scrollFrame:SetVerticalScroll(0)
+    RefreshUI()
+end)
+
+btnTabActive:SetScript("OnClick", function()
+    currentTab = "active"
+    scrollFrame:SetVerticalScroll(0)
+    RefreshUI()
+end)
+
+StaticPopupDialogs["MAGICMAGNAT_ABANDON_ONE"] = {
+    text = isSpanish
+        and "Abandonar la mision:\n%s?"
+        or  "Abandon quest:\n%s?",
+    button1 = isSpanish and "Abandonar" or "Abandon",
+    button2 = isSpanish and "Cancelar" or "Cancel",
+    OnAccept = function(_, data)
+        if type(data) == "table" and data.id then
+            AbandonQuestList({ data }, data.title or "")
+        end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+-- Auto-refresh UI live if Quest Log updates while the window is open
+local uiLiveEv = CreateFrame("Frame")
+uiLiveEv:RegisterEvent("QUEST_LOG_UPDATE")
+uiLiveEv:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+uiLiveEv:SetScript("OnEvent", function()
+    if frame:IsShown() then
+        RefreshUI()
+    end
 end)
 
 btnSortMode:SetScript("OnClick", function()

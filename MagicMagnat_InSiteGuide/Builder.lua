@@ -1092,6 +1092,48 @@ local function GetZoneHiddenBreakdown(meta)
     return { done = done, active = active, avail = avail, opt = opt, pre = pre, grey = grey, high = high }
 end
 
+-- Helper: jump Polestar's active zone guide & 3D arrow straight to a specific quest's step
+local function JumpToQuestInCurrentZone(qId, isComplete)
+    qId = tonumber(qId)
+    if not qId then return false, "invalid" end
+    local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+    local curMeta = curMap and zoneMetaByFacMap[myFac .. ":" .. tostring(curMap)] or nil
+    if not curMeta then return false, "nozone" end
+
+    OpenZoneGuideInPolestar(curMeta)
+    if not (Polestar and Polestar.Engine and Polestar.Engine.GetGuide and Polestar.Engine.Goto) then
+        return false, "noapi"
+    end
+    local ok, g = pcall(Polestar.Engine.GetGuide)
+    if not ok or type(g) ~= "table" or type(g.steps) ~= "table" then
+        return false, "noguide"
+    end
+
+    local turninStep, workStep, anyStep = nil, nil, nil
+    for sIdx, step in ipairs(g.steps) do
+        if type(step.goals) == "table" then
+            for _, goal in ipairs(step.goals) do
+                if tonumber(goal.quest) == qId then
+                    if not anyStep then anyStep = sIdx end
+                    if goal.t == "turnin" and not turninStep then
+                        turninStep = sIdx
+                    elseif goal.t and WORK_GOAL_TYPES[goal.t] and not workStep then
+                        workStep = sIdx
+                    end
+                end
+            end
+        end
+    end
+
+    local targetStep = isComplete and (turninStep or workStep or anyStep) or (workStep or turninStep or anyStep)
+    if not targetStep then
+        return false, "notinguide"
+    end
+    pcall(Polestar.Engine.Goto, targetStep)
+    return true, targetStep
+end
+
 -- Expose clean internal API to UI.lua
 MM.isSpanish = isSpanish
 MM.GetSettings = GetSettings
@@ -1102,6 +1144,8 @@ MM.RefreshAllZones = RefreshAllZones
 MM.OpenZoneGuideInPolestar = OpenZoneGuideInPolestar
 MM.ExplainHiddenQuest = ExplainHiddenQuest
 MM.GetZoneHiddenBreakdown = GetZoneHiddenBreakdown
+MM.JumpToQuestInCurrentZone = JumpToQuestInCurrentZone
+MM.GetGreyMaxLevel = GetGreyMaxLevel
 MM.GetZoneMetaByFacMap = function(fac, mapId)
     return (fac and mapId) and zoneMetaByFacMap[fac .. ":" .. tostring(mapId)] or nil
 end

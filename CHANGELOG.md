@@ -4,6 +4,22 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.3.0] - 2026-12-02
+
+### Added
+- **New `Active Here` Tab (`Mis Misiones`) inside `/mg`:** A clean second tab right next to `Map Radar` that filters your Quest Log down to **only the active quests belonging to your current map**:
+  - **Ready-to-turn-in quests** float to the top highlighted in green (`Ready!`), followed by in-progress quests showing live objective counters (e.g., `7/10`).
+  - **Rich Objective Tooltip:** Hovering over any quest card displays its exact live objectives with completion checkmarks.
+  - **1-Click `Go` (`Ir`) Button:** Jumps Polestar's active zone guide and 3D arrow straight to that quest's work step (or turn-in step if ready!) using `Polestar.Engine.Goto`, giving you full freedom to pick whichever quest in the zone you want to do next.
+  - **1-Click Single-Quest Abandon (`X`):** Abandon any individual quest with a confirmation dialog, without abandoning the whole zone.
+  - **Live Auto-Refresh:** Automatically updates while `/mg` is open whenever your quest progress or zone changes.
+- **Clickable Map Radar Sort Toggle:** Switch in one click between `Sort: My continent` (current continent first, highest to lowest quest count) and `Sort: Most quests` (all of Azeroth sorted strictly from highest to lowest quest count). Saved in `MagicMagnatDB`.
+
+### Why this update?
+Players wanted an uncluttered way to see only their active quests for the map they are currently playing and freely choose which objective to tackle next without digging through WoW's full Quest Log. Combining **Map Radar** (where to go next) with **Active Here** (full freedom inside your current map) makes single-zone leveling smoother than ever.
+
+---
+
 ## [1.2.1] - 2026-12-01
 
 ### Added
