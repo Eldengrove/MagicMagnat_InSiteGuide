@@ -16,7 +16,7 @@ Polestar.RegisterPack({
     format  = 11,
     title   = "Magic Magnat In-Site Guide",
     author  = "Magic Magnat",
-    version = "1.4.2",
+    version = "1.4.3",
     license = "GPL-3.0-only",
     notes   = "Situational zone-by-zone leveling guides (Alliance & Horde). Green & Yellow quests only, zero cross-zone travel, live quest counter (/mm), automatic client language.",
 })

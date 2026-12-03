@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.2  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.3  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -342,47 +342,15 @@ actDiv:SetPoint("TOPRIGHT", btnElites, "BOTTOMRIGHT", 0, -6)
 actDiv:SetHeight(1)
 actDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
 
--- Row 3: Primary Gold CTA + "[ ? ] Why this step?" + Subtle Ghost Danger Action
-local btnOpenCur = CreatePillButton(optBox, 190, 24, isSpanish and "Abrir guia actual  >" or "Open current guide  >")
+-- Row 3: Primary Gold CTA + Subtle Ghost Danger Action
+local btnOpenCur = CreatePillButton(optBox, 222, 24, isSpanish and "Abrir guia actual  >" or "Open current guide  >")
 btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -12)
 btnOpenCur._accent = COL_GOLD
 btnOpenCur:SetActiveStyle(true, COL_GOLD)
 
-local btnWhyStep = CreatePillButton(optBox, 26, 24, "?")
-btnWhyStep:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
-btnWhyStep._accent = COL_TEAL
-btnWhyStep:SetActiveStyle(true, COL_TEAL)
-
-btnWhyStep:SetScript("OnClick", function()
-    local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
-    if info then
-        DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat ?]|r |cFFFFFFFF" .. info.title .. "|r")
-        for _, ln in ipairs(info.lines) do
-            DEFAULT_CHAT_FRAME:AddMessage("  " .. ln)
-        end
-    end
-end)
-btnWhyStep:HookScript("OnEnter", function(self)
-    local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine(isSpanish and "|cFF46DCC8Por que este paso?|r" or "|cFF46DCC8Why this step?|r")
-    if info then
-        GameTooltip:AddLine("|cFFE8C258" .. info.title .. "|r")
-        for _, ln in ipairs(info.lines) do
-            GameTooltip:AddLine(ln, 0.90, 0.92, 0.96, true)
-        end
-    end
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(isSpanish and "|cFF9AA4B2Clic para imprimir en el chat (/mg why)|r" or "|cFF9AA4B2Click to print in chat (/mg why)|r", 0.65, 0.72, 0.82)
-    GameTooltip:Show()
-end)
-btnWhyStep:HookScript("OnLeave", function()
-    GameTooltip:Hide()
-end)
-
 local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
 local btnAbandonZone = CreatePillButton(optBox, 220, 24, isSpanish and "Abandonar misiones de este mapa" or "Abandon current zone quests")
-btnAbandonZone:SetPoint("LEFT", btnWhyStep, "RIGHT", 6, 0)
+btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
 btnAbandonZone._accent = COL_DANGER
 -- Subtle ghost danger styling (quiet by default, vivid crimson on hover)
 btnAbandonZone:SetBackdropColor(0.14, 0.055, 0.065, 0.75)
@@ -1440,3 +1408,88 @@ if QuestFrame and MM.ExplainHiddenQuest then
         qHint:Hide()
     end)
 end
+
+-- =============================================================================
+-- Discreet "?" Micro-Button Anchored Directly to Polestar's Tracker Window
+-- (Zero Polestar core edits! Only visible when a Magic Magnat guide is active)
+-- =============================================================================
+local trackerWhyBtn = nil
+local function EnsureTrackerWhyButton()
+    if trackerWhyBtn then return trackerWhyBtn end
+    local pgf = _G.PolestarGuideFrame or (Polestar and Polestar.UI and Polestar.UI.GuideFrame and Polestar.UI.GuideFrame.frame)
+    if not pgf then return nil end
+
+    local btn = CreateFrame("Button", "MagicMagnatTrackerWhyBtn", pgf, "BackdropTemplate")
+    btn:SetSize(20, 20)
+    -- Docked neatly just outside the top-right corner of Polestar's tracker (skin-safe, zero overlap!)
+    btn:SetPoint("TOPLEFT", pgf, "TOPRIGHT", 3, -2)
+    btn:SetFrameStrata("MEDIUM")
+    btn:SetFrameLevel((pgf:GetFrameLevel() or 5) + 5)
+    ApplyBox(btn, { 0.035, 0.055, 0.115, 0.92 }, { 0.275, 0.863, 0.784, 0.75 })
+
+    local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lbl:SetPoint("CENTER", 0, 0)
+    lbl:SetText("?")
+    lbl:SetTextColor(0.275, 0.863, 0.784)
+    btn.label = lbl
+
+    btn:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.08, 0.14, 0.24, 0.98)
+        self:SetBackdropBorderColor(0.91, 0.76, 0.34, 1.0)
+        self.label:SetTextColor(0.91, 0.76, 0.34)
+        local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(isSpanish and "|cFF46DCC8Magic Magnat - Por que este paso?|r" or "|cFF46DCC8Magic Magnat - Why this step?|r")
+        if info then
+            GameTooltip:AddLine("|cFFE8C258" .. info.title .. "|r")
+            for _, ln in ipairs(info.lines) do
+                GameTooltip:AddLine(ln, 0.90, 0.92, 0.96, true)
+            end
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(isSpanish and "|cFF9AA4B2Clic para imprimir en el chat (/mg why)|r" or "|cFF9AA4B2Click to print in chat (/mg why)|r", 0.65, 0.72, 0.82)
+        GameTooltip:Show()
+    end)
+
+    btn:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0.035, 0.055, 0.115, 0.92)
+        self:SetBackdropBorderColor(0.275, 0.863, 0.784, 0.75)
+        self.label:SetTextColor(0.275, 0.863, 0.784)
+        GameTooltip:Hide()
+    end)
+
+    btn:SetScript("OnClick", function()
+        local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
+        if info then
+            DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat ?]|r |cFFFFFFFF" .. info.title .. "|r")
+            for _, ln in ipairs(info.lines) do
+                DEFAULT_CHAT_FRAME:AddMessage("  " .. ln)
+            end
+        end
+    end)
+
+    trackerWhyBtn = btn
+    return btn
+end
+
+local function UpdateTrackerWhyVisibility()
+    local btn = EnsureTrackerWhyButton()
+    if not btn then return end
+    local ok, g = pcall(function() return Polestar and Polestar.Engine and Polestar.Engine.GetGuide and Polestar.Engine.GetGuide() end)
+    if ok and type(g) == "table" and g.pack == "magicmagnat-insite" then
+        btn:Show()
+    else
+        btn:Hide()
+    end
+end
+
+if Polestar and Polestar.On then
+    Polestar.On("GUIDE_CHANGED", function() C_Timer.After(0.1, UpdateTrackerWhyVisibility) end)
+    Polestar.On("STEP_CHANGED", function() C_Timer.After(0.1, UpdateTrackerWhyVisibility) end)
+end
+
+local whyInit = CreateFrame("Frame")
+whyInit:RegisterEvent("PLAYER_ENTERING_WORLD")
+whyInit:SetScript("OnEvent", function()
+    C_Timer.After(1.5, UpdateTrackerWhyVisibility)
+end)

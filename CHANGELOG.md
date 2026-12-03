@@ -4,6 +4,17 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.4.3] - 2026-12-03
+
+### Changed
+- **Moved the `[ ? ]` ("Why this step?") micro-button directly onto Polestar's Tracker (`PolestarGuideFrame`):**
+  - Removed the `[ ? ]` button from the `/mg` control deck (restoring `Open current guide >` to its clean full width).
+  - Docked a discreet `20x20` cosmic `?` micro-button right outside the top-right corner of Polestar's tracker window (100% skin-safe, zero Polestar core edits).
+  - Moves and hides automatically with `PolestarGuideFrame` and only appears when a Magic Magnat guide is active.
+  - Works dynamically on every step of every map with automatic client localization (English / Spanish + native WoW zone names).
+
+---
+
 ## [1.4.2] - 2026-12-03
 
 ### Added
