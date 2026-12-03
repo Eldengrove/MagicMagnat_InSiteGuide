@@ -1,7 +1,7 @@
 -- =============================================================================
--- Magic Magnat In-Site Guide // PreHook
+-- Magic Magnat In-Site Guide // PreHook (v1.5.0)
 -- Registers our official Polestar Community Guide Pack (100% standalone,
--- zero modifications to Polestar core files).
+-- zero modifications to Polestar core files, live-synced with Polestar_Guides).
 -- =============================================================================
 
 local ADDON, MM = ...
@@ -16,18 +16,7 @@ Polestar.RegisterPack({
     format  = 11,
     title   = "Magic Magnat In-Site Guide",
     author  = "Magic Magnat",
-    version = "1.4.6",
+    version = "1.5.0",
     license = "GPL-3.0-only",
-    notes   = "Situational zone-by-zone leveling guides (Alliance & Horde). Green & Yellow quests only, zero cross-zone travel, live quest counter (/mm), automatic client language.",
+    notes   = "Situational zone-by-zone leveling guides live-synced from Polestar_Guides (Alliance & Horde 1-60). Dynamic difficulty modes, zero cross-zone travel, Map Radar UI (/mg).",
 })
-
-MM.origRegisterGuide = Polestar.RegisterGuide
-MM.rawGuides = {}
-
--- Temporarily capture raw Alliance & Horde zone guides while Data\*.lua load
-Polestar.RegisterGuide = function(def)
-    if type(def) == "table" then
-        MM.rawGuides[#MM.rawGuides + 1] = def
-    end
-    return true
-end

@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.6  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.0  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -1322,12 +1322,22 @@ miniBtn:SetScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 
--- Restore saved minimap position on login
+-- Restore saved minimap position & visibility on login
+MM.UpdateMinimapVisibility = function()
+    local cfg = MM.GetSettings()
+    if cfg.hideMinimap then
+        miniBtn:Hide()
+    else
+        miniBtn:Show()
+    end
+end
+
 local uiInit = CreateFrame("Frame")
 uiInit:RegisterEvent("PLAYER_LOGIN")
 uiInit:SetScript("OnEvent", function()
     local cfg = MM.GetSettings()
     UpdateMinimapPos(cfg.minimapAngle or 220)
+    MM.UpdateMinimapVisibility()
 end)
 UpdateMinimapPos(220)
 

@@ -21,7 +21,7 @@ I always loved the relaxed feeling you get with **Questie** when you can simply 
 
 When I discovered **Polestar**, I was genuinely blown away by how fast, clean, and smart its engine is. The 3D arrow, navigation, automatic progress detection, and features like *"While you're here"* are on another level. **Magic Magnat In-Site Guide** was built to combine the best of both worlds: the laid-back, stay-in-one-zone freedom of Questie powered by Polestar's incredible engine.
 
-Everything in this addon is **100% standalone** and built exclusively on top of Polestar's public API (`Polestar.RegisterPack`, `Polestar.RegisterGuide`, `Polestar.API.ReplaceSteps`, and `Polestar.Engine`) without modifying a single line of Polestar's core files.
+Everything in this addon is **100% standalone** and built exclusively on top of Polestar's public API (`Polestar.RegisterPack`, `Polestar.RegisterGuide`, `Polestar.Guides`, `Polestar.API.ReplaceSteps`, and `Polestar.Engine`) without modifying a single line of Polestar's core files. It reads your installed `Polestar_Guides` live at runtime (~32 KB download), so whenever Polestar updates its routes, Magic Magnat stays automatically in sync forever.
 
 ---
 
@@ -42,7 +42,7 @@ Use **Magic Magnat** when you want to pick a zone and play through it seamlessly
 
 ---
 
-## Features in Detail (v1.4.6) — [Full Changelog](CHANGELOG.md)
+## Features in Detail (v1.5.0) — [Full Changelog](CHANGELOG.md)
 
 ### 1. One Unified Guide Per Map (Alliance & Horde, 1–60)
 All multi-zone leveling fragments are cleanly merged into **one self-contained guide per map**. Cross-border objectives on the same continent (for example, quests accepted in Hillsbrad Foothills whose mobs live just across the border in Alterac Mountains) automatically stay together in the quest's home zone so chains never break or ask you to turn in before killing.
@@ -83,13 +83,13 @@ All preferences are saved automatically in `MagicMagnatDB` and update both the M
 
 ## Installation
 
-1. Make sure **Polestar** is installed and enabled in **WoW Forever**.
-2. Download `MagicMagnat_InSiteGuide.zip` from the [Releases](https://github.com/Eldengrove/MagicMagnat_InSiteGuide/releases/latest) page.
+1. Make sure **Polestar** and **Polestar_Guides** are installed and enabled in **WoW Forever**.
+2. Download `MagicMagnat_InSiteGuide.zip` (~32 KB) from the [Releases](https://github.com/Eldengrove/MagicMagnat_InSiteGuide/releases/latest) page.
 3. Extract the `MagicMagnat_InSiteGuide` folder into your AddOns directory:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\MagicMagnat_InSiteGuide
    ```
-4. Launch WoW (or log out to Character Select), enable both **Polestar** and **Magic Magnat In-Site Guide**, and enter the world.
+4. Launch WoW (or log out to Character Select), enable **Polestar**, **Polestar_Guides**, and **Magic Magnat In-Site Guide**, and enter the world.
 5. Click the **Minimap Button** (Left-Click: open Map Radar UI, Right-Click: open current zone guide) or type `/mg` in chat.
 
 ---
@@ -104,6 +104,8 @@ All preferences are saved automatically in `MagicMagnatDB` and update both the M
 | `/mg auto` | Toggle auto-open guide when entering a new zone |
 | `/mg mode [normal\|orange\|all]` | Switch difficulty filter (`normal`, `orange`, or `all`) |
 | `/mg elites` | Toggle optional elite/group quest chains |
+| `/mg minimap` | Show or hide the minimap button |
+| `/mg why` | Explain the current step (shortcuts, cross-border goals, level range) |
 | `/mg debug` | Detailed quest breakdown for your current zone |
 | `/mg help` | Show command summary in chat |
 

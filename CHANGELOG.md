@@ -4,6 +4,21 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.0] - 2026-12-03
+
+### Changed
+- **Live `Polestar_Guides` Runtime Sync (98% Smaller Footprint):**
+  - Removed the bundled static quest copies (`Data\RawAlliance.lua` and `Data\RawHorde.lua`, ~4.5 MB).
+  - Magic Magnat now reads your installed `Polestar_Guides` live at runtime via Polestar's public `Polestar.Guides` API (`List`, `Get`, `Steps`, `Release`), immediately releasing deferred guides to keep memory usage minimal.
+  - Whenever Polestar updates its leveling routes, Magic Magnat automatically stays in sync with zero manual updates needed.
+  - Download size reduced from **1.57 MB** down to **~32 KB**.
+  - Added `Polestar_Guides` to `## Dependencies` in `MagicMagnat_InSiteGuide.toc`.
+
+### Added
+- **`/mg minimap` Slash Command:** Show or hide the draggable minimap button at any time (saved across sessions in `MagicMagnatDB.hideMinimap`).
+
+---
+
 ## [1.4.6] - 2026-12-03
 
 ### Changed

@@ -1,27 +1,19 @@
 -- =============================================================================
--- Magic Magnat In-Site Guide // Builder v1.1.0 (100% Standalone Community Pack)
--- Merges all Alliance & Horde zone fragments into 1 clean guide per Zone/Map:
+-- Magic Magnat In-Site Guide // Builder v1.5.0 (Live Polestar_Guides Sync!)
+-- Reads Polestar's official leveling guides LIVE at runtime (~15 KB addon,
+-- auto-updates forever whenever Polestar updates its routes, zero core edits!):
 --  * Zero cross-zone travel (strips fly, boat, hearth, portal, train, goto, etc.)
 --  * Same-continent quest cohesion (accept -> work -> turnin stay together)
---  * Dynamic difficulty modes (/mm mode: normal | orange | all) + /mm elites
---  * Auto-zone detection & optional auto-open (/mm auto, /mm open)
---  * Zone completion recommender (Top 3 next maps on your current continent)
---  * Automatic client language via WoW's native C_Map.GetMapInfo(zoneId)
---  * Live available quest counter in Polestar's picker (`pitch`) + `/mm`
+--  * Dynamic difficulty modes + Opt/Elites + Auto-Open + Auto-Aim + Active Here
 -- =============================================================================
 
 local ADDON, MM = ...
 
-if not Polestar or not MM.origRegisterGuide then
+if not Polestar or not Polestar.RegisterGuide or not Polestar.Guides then
     return
 end
 
--- Always restore Polestar.RegisterGuide immediately
-Polestar.RegisterGuide = MM.origRegisterGuide
-local RegisterGuide = MM.origRegisterGuide
-
-local rawGuides = MM.rawGuides or {}
-MM.rawGuides = nil
+local RegisterGuide = Polestar.RegisterGuide
 
 -- Persistent settings (SavedVariables: MagicMagnatDB)
 local function GetSettings()
@@ -42,6 +34,9 @@ local function GetSettings()
     end
     if type(MagicMagnatDB.sameContFirst) ~= "boolean" then
         MagicMagnatDB.sameContFirst = true
+    end
+    if type(MagicMagnatDB.hideMinimap) ~= "boolean" then
+        MagicMagnatDB.hideMinimap = false
     end
     return MagicMagnatDB
 end
@@ -401,57 +396,6 @@ local EXCLUDED_CITY_MAPS = {
     [1458] = true, -- Undercity
 }
 
--- Collect and sort all raw Leveling guides by minLevel (preserving original order on ties)
-local levelingGuides = {}
-for idx, g in ipairs(rawGuides) do
-    local isLeveling = (g.category == nil or g.category == "Leveling")
-    local fac = g.faction
-    if isLeveling and (fac == "Alliance" or fac == "Horde") then
-        local resolvedSteps = ResolveSteps(g)
-        if resolvedSteps and #resolvedSteps > 0 then
-            g._resolvedSteps = resolvedSteps
-            g._origIdx = idx
-            levelingGuides[#levelingGuides + 1] = g
-        end
-    end
-end
-
-table.sort(levelingGuides, function(a, b)
-    local la, lb = (a.minLevel or 1), (b.minLevel or 1)
-    if la ~= lb then return la < lb end
-    return (a._origIdx or 0) < (b._origIdx or 0)
-end)
-
-local buckets = {}
-local bucketOrder = {}
-
-local function GetOrCreateBucket(fac, mapId, fallbackName)
-    local key = fac .. ":" .. tostring(mapId)
-    local b = buckets[key]
-    if not b then
-        b = {
-            faction         = fac,
-            zone            = mapId,
-            zoneName        = GetLocalizedZoneName(mapId, fallbackName),
-            minLevel        = 99,
-            maxLevel        = 0,
-            names           = {},
-            written         = {},
-            mergedGuides    = {},
-            allSteps        = {},
-            seenQuestAction = {},
-            zoneQuests      = {},
-            questLevels     = {},
-            acceptCount     = 0,
-        }
-        buckets[key] = b
-        bucketOrder[#bucketOrder + 1] = key
-    end
-    return b
-end
-
--- Pre-pass: record each quest's home zone (the non-city map where it is accepted)
--- so same-continent cross-border work goals stay inside the quest's home zone between accept and turnin!
 local WORK_GOAL_TYPES = {
     kill     = true,
     collect  = true,
@@ -461,220 +405,342 @@ local WORK_GOAL_TYPES = {
     use      = true,
 }
 
-local questHomeMap = {}
-for _, g in ipairs(levelingGuides) do
-    local fac = g.faction
-    local guideZone = tonumber(g.zone)
-    for _, step in ipairs(g._resolvedSteps) do
-        if type(step.goals) == "table" then
-            for _, goal in ipairs(step.goals) do
-                if goal.t == "accept" and goal.quest then
-                    local qId = tonumber(goal.quest)
-                    local gm = tonumber(goal.map) or guideZone
-                    if qId and gm and gm > 0 and not EXCLUDED_CITY_MAPS[gm] then
-                        local qKey = fac .. ":" .. tostring(qId)
-                        if not questHomeMap[qKey] then
-                            questHomeMap[qKey] = gm
-                        end
-                    end
-                end
-            end
-        end
+local zoneMeta = {}
+local zoneMetaByFacMap = {}
+local liveBuilt = false
+local isBuildingLive = false
+
+-- Live-Sync Builder: reads Polestar's official leveling guides directly from Polestar.Guides
+-- (zero bundled data files, auto-updates whenever Polestar updates its routes!)
+local function TryBuildZonesFromPolestar()
+    if liveBuilt or isBuildingLive then return liveBuilt end
+    if not (Polestar and Polestar.Guides and Polestar.Guides.List and Polestar.Guides.Get) then
+        return false
     end
-end
 
-for _, g in ipairs(levelingGuides) do
-    local fac = g.faction
-    local guideZone = tonumber(g.zone)
+    local okList, headers = pcall(Polestar.Guides.List)
+    if not okList or type(headers) ~= "table" or #headers == 0 then
+        return false
+    end
 
-    for _, step in ipairs(g._resolvedSteps) do
-        if type(step.goals) == "table" and #step.goals > 0 then
-            local stepFallbackMap = nil
-            for _, goal in ipairs(step.goals) do
-                local gt = goal.t
-                if not (gt and BLOCKED_GOAL_TYPES[gt]) then
-                    local gm = tonumber(goal.map)
-                    if gm and gm > 0 and not EXCLUDED_CITY_MAPS[gm] then
-                        stepFallbackMap = gm
-                        break
-                    end
-                end
-            end
-            if not stepFallbackMap and guideZone and guideZone > 0 and not EXCLUDED_CITY_MAPS[guideZone] then
-                stepFallbackMap = guideZone
-            end
-
-            local mapOrder = {}
-            local goalsByMap = {}
-            for _, goal in ipairs(step.goals) do
-                local gt = goal.t
-                local blockedType = (gt and BLOCKED_GOAL_TYPES[gt]) or false
-                if not blockedType then
-                    local targetMap = tonumber(goal.map) or stepFallbackMap
-                    if gt and WORK_GOAL_TYPES[gt] and goal.quest then
-                        local qId = tonumber(goal.quest)
-                        local home = qId and questHomeMap[fac .. ":" .. tostring(qId)] or nil
-                        if home and SameContinent(home, targetMap) then
-                            targetMap = home
-                        end
-                    end
-                    if targetMap and targetMap > 0 and not EXCLUDED_CITY_MAPS[targetMap] then
-                        local list = goalsByMap[targetMap]
-                        if not list then
-                            list = {}
-                            goalsByMap[targetMap] = list
-                            mapOrder[#mapOrder + 1] = targetMap
-                        end
-                        list[#list + 1] = goal
-                    end
-                end
-            end
-
-            for _, targetMap in ipairs(mapOrder) do
-                local fallbackName = (targetMap == guideZone) and g.zoneName or nil
-                local b = GetOrCreateBucket(fac, targetMap, fallbackName)
-
-                if not b.mergedGuides[g] then
-                    b.mergedGuides[g] = true
-                    if type(g.names) == "table" then
-                        for k, v in pairs(g.names) do
-                            if b.names[k] == nil then b.names[k] = v end
-                        end
-                    end
-                    if type(g.written) == "table" then
-                        for k, v in pairs(g.written) do
-                            if b.written[k] == nil then b.written[k] = v end
-                        end
-                    end
-                end
-
-                local cleanGoals = {}
-                for _, goal in ipairs(goalsByMap[targetMap]) do
-                    local gt = goal.t
-                    local qId = goal.quest and tonumber(goal.quest) or nil
-                    local skipPremature = false
-                    if qId and gt ~= "accept" then
-                        local home = questHomeMap[fac .. ":" .. tostring(qId)]
-                        if home == targetMap and not b.seenQuestAction["accept:" .. tostring(qId)] then
-                            skipPremature = true
-                        end
-                    end
-                    local dupKey = nil
-                    if qId and (gt == "accept" or gt == "turnin") then
-                        dupKey = gt .. ":" .. tostring(qId)
-                    elseif qId and gt and WORK_GOAL_TYPES[gt] then
-                        dupKey = gt .. ":" .. tostring(qId) .. ":" .. tostring(goal.oi or 0) .. ":" .. tostring(goal.npc or goal.item or goal.object or 0)
-                    end
-                    if not skipPremature and (not dupKey or not b.seenQuestAction[dupKey]) then
-                        if dupKey then b.seenQuestAction[dupKey] = true end
-                        local ql = goal.qlvl and tonumber(goal.qlvl) or nil
-                        if qId and ql then
-                            b.questLevels[qId] = ql
-                            if ql < b.minLevel then b.minLevel = ql end
-                            if ql > b.maxLevel then b.maxLevel = ql end
-                        end
-                        if gt == "accept" and qId then
-                            b.acceptCount = b.acceptCount + 1
-                            if ql then
-                                b.zoneQuests[#b.zoneQuests + 1] = {
-                                    q        = qId,
-                                    qlvl     = ql,
-                                    pre      = goal.pre,
-                                    only     = goal.only or step.only,
-                                    optional = goal.optional == true,
-                                }
-                            end
-                        end
-                        cleanGoals[#cleanGoals + 1] = goal
-                    end
-                end
-
-                if #cleanGoals > 0 then
-                    b.allSteps[#b.allSteps + 1] = {
-                        title = step.title,
-                        note  = step.note,
-                        only  = step.only,
-                        goals = cleanGoals,
+    -- Collect official Polestar leveling guides (pack == "guides")
+    local rawDefs = {}
+    for idx, h in ipairs(headers) do
+        if h and h.pack == "guides" and (h.category == nil or h.category == "Leveling") then
+            local fac = h.faction
+            if fac == "Alliance" or fac == "Horde" then
+                local okG, def = pcall(Polestar.Guides.Get, h.id)
+                if okG and type(def) == "table" then
+                    rawDefs[#rawDefs + 1] = {
+                        id          = h.id,
+                        def         = def,
+                        minLevel    = def.minLevel or h.minLevel or 1,
+                        origIdx     = idx,
+                        wasDeferred = (rawget(def, "steps") == nil and type(rawget(def, "stepsSrc")) == "string"),
                     }
                 end
             end
         end
     end
-end
 
--- Build and register 1 unified, zero-travel guide per (faction, zone)
-local zoneMeta = {}
-local zoneMetaByFacMap = {}
-local initLvl = (UnitLevel and UnitLevel("player")) or 1
-if not initLvl or initLvl < 1 then initLvl = 1 end
-local initCfg = GetSettings()
-local initSig = tostring(initLvl) .. ":" .. initCfg.mode .. ":" .. tostring(initCfg.elites)
+    if #rawDefs == 0 then
+        return false
+    end
 
-for _, key in ipairs(bucketOrder) do
-    local b = buckets[key]
-    if #b.allSteps > 0 and b.acceptCount > 0 then
-        local zoneId = b.zone
-        local realZoneName = b.zoneName
-        local finalMin = (b.minLevel < 99) and math.max(1, b.minLevel - 2) or 1
-        local finalMax = (b.maxLevel > 0) and math.min(60, b.maxLevel + 3) or 60
-        if finalMin > finalMax then finalMin, finalMax = 1, 60 end
+    isBuildingLive = true
 
-        b.names["zone:" .. tostring(zoneId)] = realZoneName
+    table.sort(rawDefs, function(a, b)
+        if a.minLevel ~= b.minLevel then return a.minLevel < b.minLevel end
+        return a.origIdx < b.origIdx
+    end)
 
-        local initPitch, initTot, initY, initG, initO, initGr = FormatZonePitch(b.zoneQuests, initLvl, initCfg.mode, initCfg.elites)
-        local gId = "magicmagnat-insite/" .. b.faction:lower() .. "/zone-" .. tostring(zoneId)
-        local guideDef = {
-            id       = gId,
-            pack     = "magicmagnat-insite",
-            title    = realZoneName,
-            pitch    = initPitch,
-            faction  = b.faction,
-            minLevel = finalMin,
-            maxLevel = finalMax,
-            category = "Leveling",
-            zone     = zoneId,
-            zoneName = realZoneName,
-            next     = nil,
-            author   = "Magic Magnat",
-            version  = 1,
-            names    = b.names,
-            written  = b.written,
-            steps    = BuildFilteredSteps(b.allSteps, b.questLevels, initLvl, initCfg.mode, initCfg.elites),
-        }
-
-        local ok = RegisterGuide(guideDef)
-        if ok then
-            local meta = {
-                id           = gId,
-                zone         = zoneId,
-                continent    = GetContinentKey(zoneId),
-                guide        = guideDef,
-                allSteps     = b.allSteps,
-                questLevels  = b.questLevels,
-                zoneName     = realZoneName,
-                faction      = b.faction,
-                minLevel     = finalMin,
-                maxLevel     = finalMax,
-                quests       = b.zoneQuests,
-                lastTotal    = initTot,
-                lastYellow   = initY,
-                lastGreen    = initG,
-                lastOrange   = initO,
-                lastGrey     = initGr,
-                lastBuiltSig = initSig,
+    local levelingGuides = {}
+    for _, item in ipairs(rawDefs) do
+        local def = item.def
+        local steps = nil
+        if Polestar.Guides.Steps then
+            local okS, resS = pcall(Polestar.Guides.Steps, def)
+            if okS and type(resS) == "table" then steps = resS end
+        end
+        if not steps then
+            steps = ResolveSteps(def)
+        end
+        if type(steps) == "table" and #steps > 0 then
+            levelingGuides[#levelingGuides + 1] = {
+                id          = item.id,
+                def         = def,
+                steps       = steps,
+                wasDeferred = item.wasDeferred,
             }
-            zoneMeta[#zoneMeta + 1] = meta
-            zoneMetaByFacMap[b.faction .. ":" .. tostring(zoneId)] = meta
         end
     end
+
+    if #levelingGuides == 0 then
+        isBuildingLive = false
+        return false
+    end
+
+    local buckets = {}
+    local bucketOrder = {}
+
+    local function GetOrCreateBucket(fac, mapId, fallbackName)
+        local key = fac .. ":" .. tostring(mapId)
+        local b = buckets[key]
+        if not b then
+            b = {
+                faction         = fac,
+                zone            = mapId,
+                zoneName        = GetLocalizedZoneName(mapId, fallbackName),
+                minLevel        = 99,
+                maxLevel        = 0,
+                names           = {},
+                written         = {},
+                mergedGuides    = {},
+                allSteps        = {},
+                seenQuestAction = {},
+                zoneQuests      = {},
+                questLevels     = {},
+                acceptCount     = 0,
+            }
+            buckets[key] = b
+            bucketOrder[#bucketOrder + 1] = key
+        end
+        return b
+    end
+
+    -- Pre-pass: record each quest's home zone (the non-city map where it is accepted)
+    local questHomeMap = {}
+    for _, entry in ipairs(levelingGuides) do
+        local g = entry.def
+        local fac = g.faction
+        local guideZone = tonumber(g.zone)
+        for _, step in ipairs(entry.steps) do
+            if type(step.goals) == "table" then
+                for _, goal in ipairs(step.goals) do
+                    if goal.t == "accept" and goal.quest then
+                        local qId = tonumber(goal.quest)
+                        local gm = tonumber(goal.map) or guideZone
+                        if qId and gm and gm > 0 and not EXCLUDED_CITY_MAPS[gm] then
+                            local qKey = fac .. ":" .. tostring(qId)
+                            if not questHomeMap[qKey] then
+                                questHomeMap[qKey] = gm
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Main extraction pass: clone every goal cleanly so we never mutate Polestar's live tables
+    for _, entry in ipairs(levelingGuides) do
+        local g = entry.def
+        local fac = g.faction
+        local guideZone = tonumber(g.zone)
+
+        for _, step in ipairs(entry.steps) do
+            if type(step.goals) == "table" and #step.goals > 0 then
+                local stepFallbackMap = nil
+                for _, goal in ipairs(step.goals) do
+                    local gt = goal.t
+                    if not (gt and BLOCKED_GOAL_TYPES[gt]) then
+                        local gm = tonumber(goal.map)
+                        if gm and gm > 0 and not EXCLUDED_CITY_MAPS[gm] then
+                            stepFallbackMap = gm
+                            break
+                        end
+                    end
+                end
+                if not stepFallbackMap and guideZone and guideZone > 0 and not EXCLUDED_CITY_MAPS[guideZone] then
+                    stepFallbackMap = guideZone
+                end
+
+                local mapOrder = {}
+                local goalsByMap = {}
+                for _, goal in ipairs(step.goals) do
+                    local gt = goal.t
+                    local blockedType = (gt and BLOCKED_GOAL_TYPES[gt]) or false
+                    if not blockedType then
+                        local targetMap = tonumber(goal.map) or stepFallbackMap
+                        if gt and WORK_GOAL_TYPES[gt] and goal.quest then
+                            local qId = tonumber(goal.quest)
+                            local home = qId and questHomeMap[fac .. ":" .. tostring(qId)] or nil
+                            if home and SameContinent(home, targetMap) then
+                                targetMap = home
+                            end
+                        end
+                        if targetMap and targetMap > 0 and not EXCLUDED_CITY_MAPS[targetMap] then
+                            local list = goalsByMap[targetMap]
+                            if not list then
+                                list = {}
+                                goalsByMap[targetMap] = list
+                                mapOrder[#mapOrder + 1] = targetMap
+                            end
+                            list[#list + 1] = goal
+                        end
+                    end
+                end
+
+                for _, targetMap in ipairs(mapOrder) do
+                    local fallbackName = (targetMap == guideZone) and g.zoneName or nil
+                    local b = GetOrCreateBucket(fac, targetMap, fallbackName)
+
+                    if not b.mergedGuides[g] then
+                        b.mergedGuides[g] = true
+                        if type(g.names) == "table" then
+                            for k, v in pairs(g.names) do
+                                if b.names[k] == nil then b.names[k] = v end
+                            end
+                        end
+                        if type(g.written) == "table" then
+                            for k, v in pairs(g.written) do
+                                if b.written[k] == nil then b.written[k] = v end
+                            end
+                        end
+                    end
+
+                    local cleanGoals = {}
+                    for _, goal in ipairs(goalsByMap[targetMap]) do
+                        local gt = goal.t
+                        local qId = goal.quest and tonumber(goal.quest) or nil
+                        local skipPremature = false
+                        if qId and gt ~= "accept" then
+                            local home = questHomeMap[fac .. ":" .. tostring(qId)]
+                            if home == targetMap and not b.seenQuestAction["accept:" .. tostring(qId)] then
+                                skipPremature = true
+                            end
+                        end
+                        local dupKey = nil
+                        if qId and (gt == "accept" or gt == "turnin") then
+                            dupKey = gt .. ":" .. tostring(qId)
+                        elseif qId and gt and WORK_GOAL_TYPES[gt] then
+                            dupKey = gt .. ":" .. tostring(qId) .. ":" .. tostring(goal.oi or 0) .. ":" .. tostring(goal.npc or goal.item or goal.object or 0)
+                        end
+                        if not skipPremature and (not dupKey or not b.seenQuestAction[dupKey]) then
+                            if dupKey then b.seenQuestAction[dupKey] = true end
+                            local ql = goal.qlvl and tonumber(goal.qlvl) or nil
+                            if qId and ql then
+                                b.questLevels[qId] = ql
+                                if ql < b.minLevel then b.minLevel = ql end
+                                if ql > b.maxLevel then b.maxLevel = ql end
+                            end
+                            if gt == "accept" and qId then
+                                b.acceptCount = b.acceptCount + 1
+                                if ql then
+                                    b.zoneQuests[#b.zoneQuests + 1] = {
+                                        q        = qId,
+                                        qlvl     = ql,
+                                        pre      = goal.pre,
+                                        only     = goal.only or step.only,
+                                        optional = goal.optional == true,
+                                    }
+                                end
+                            end
+                            cleanGoals[#cleanGoals + 1] = CloneGoal(goal, false)
+                        end
+                    end
+
+                    if #cleanGoals > 0 then
+                        b.allSteps[#b.allSteps + 1] = {
+                            title = step.title,
+                            note  = step.note,
+                            only  = step.only,
+                            goals = cleanGoals,
+                        }
+                    end
+                end
+            end
+        end
+
+        -- Release deferred Polestar guide steps right away to keep RAM tiny
+        if entry.wasDeferred and Polestar.Guides.Release then
+            pcall(Polestar.Guides.Release, entry.id)
+        end
+    end
+
+    -- Register 1 unified, zero-travel guide per (faction, zone)
+    local initLvl = (UnitLevel and UnitLevel("player")) or 1
+    if not initLvl or initLvl < 1 then initLvl = 1 end
+    local initCfg = GetSettings()
+    local initSig = tostring(initLvl) .. ":" .. initCfg.mode .. ":" .. tostring(initCfg.elites)
+
+    for _, key in ipairs(bucketOrder) do
+        local b = buckets[key]
+        if #b.allSteps > 0 and b.acceptCount > 0 then
+            local zoneId = b.zone
+            local realZoneName = b.zoneName
+            local finalMin = (b.minLevel < 99) and math.max(1, b.minLevel - 2) or 1
+            local finalMax = (b.maxLevel > 0) and math.min(60, b.maxLevel + 3) or 60
+            if finalMin > finalMax then finalMin, finalMax = 1, 60 end
+
+            b.names["zone:" .. tostring(zoneId)] = realZoneName
+
+            local initPitch, initTot, initY, initG, initO, initGr = FormatZonePitch(b.zoneQuests, initLvl, initCfg.mode, initCfg.elites)
+            local gId = "magicmagnat-insite/" .. b.faction:lower() .. "/zone-" .. tostring(zoneId)
+            local guideDef = {
+                id       = gId,
+                pack     = "magicmagnat-insite",
+                title    = realZoneName,
+                pitch    = initPitch,
+                faction  = b.faction,
+                minLevel = finalMin,
+                maxLevel = finalMax,
+                category = "Leveling",
+                zone     = zoneId,
+                zoneName = realZoneName,
+                next     = nil,
+                author   = "Magic Magnat",
+                version  = 1,
+                names    = b.names,
+                written  = b.written,
+                steps    = BuildFilteredSteps(b.allSteps, b.questLevels, initLvl, initCfg.mode, initCfg.elites),
+            }
+
+            local ok = RegisterGuide(guideDef)
+            if ok then
+                local meta = {
+                    id           = gId,
+                    zone         = zoneId,
+                    continent    = GetContinentKey(zoneId),
+                    guide        = guideDef,
+                    allSteps     = b.allSteps,
+                    questLevels  = b.questLevels,
+                    zoneName     = realZoneName,
+                    faction      = b.faction,
+                    minLevel     = finalMin,
+                    maxLevel     = finalMax,
+                    quests       = b.zoneQuests,
+                    lastTotal    = initTot,
+                    lastYellow   = initY,
+                    lastGreen    = initG,
+                    lastOrange   = initO,
+                    lastGrey     = initGr,
+                    lastBuiltSig = initSig,
+                }
+                zoneMeta[#zoneMeta + 1] = meta
+                zoneMetaByFacMap[b.faction .. ":" .. tostring(zoneId)] = meta
+            end
+        end
+    end
+
+    liveBuilt = (#zoneMeta > 0)
+    isBuildingLive = false
+
+    if liveBuilt and Polestar.Fire then
+        pcall(Polestar.Fire, "GUIDES_REGISTERED")
+    end
+    return liveBuilt
 end
 
--- Release raw builder memory
-buckets = nil
-bucketOrder = nil
-levelingGuides = nil
-rawGuides = nil
-questHomeMap = nil
+-- Attempt immediate build (works if Polestar_Guides already loaded before us)
+TryBuildZonesFromPolestar()
+if Polestar and Polestar.On then
+    Polestar.On("GUIDES_REGISTERED", function()
+        if not liveBuilt then
+            C_Timer.After(0.05, TryBuildZonesFromPolestar)
+        end
+    end)
+end
 
 -- Helper: rebuild a single zone's steps cleanly via Polestar.API.ReplaceSteps
 local function RebuildSingleZone(meta, lvl, cfg)
@@ -933,7 +999,8 @@ evFrame:RegisterEvent("QUEST_ACCEPTED")
 evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 evFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "PLAYER_ENTERING_WORLD" then
-        C_Timer.After(1.0, function()
+        C_Timer.After(0.5, function()
+            if not liveBuilt then TryBuildZonesFromPolestar() end
             RefreshAllZones(true, false)
             local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
             if curMap then lastNotifiedMap = curMap end
@@ -1473,6 +1540,18 @@ SlashCmdList["MAGICMAGNATINSITE"] = function(msg)
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg mode [normal|orange|all]|r - Mode: |cFFFFD040" .. cfg.mode .. "|r")
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg elites|r - Toggle optional elite/group quests [" .. (cfg.elites and "|cFF44FF44ON|r" or "|cFFFF6666OFF|r") .. "]")
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg debug|r - Detailed quest breakdown for your current zone")
+        end
+        return
+    end
+
+    -- `/mg minimap`
+    if cmd == "minimap" or cmd == "mini" then
+        cfg.hideMinimap = not cfg.hideMinimap
+        if MM.UpdateMinimapVisibility then MM.UpdateMinimapVisibility() end
+        if isSpanish then
+            DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat]|r Boton del minimapa: " .. (cfg.hideMinimap and "|cFFFF6666OCULTO|r (usa /mg para abrir)" or "|cFF44FF44VISIBLE|r"))
+        else
+            DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat]|r Minimap button: " .. (cfg.hideMinimap and "|cFFFF6666HIDDEN|r (use /mg to open)" or "|cFF44FF44SHOWN|r"))
         end
         return
     end

@@ -1,5 +1,5 @@
 ===============================================================================
-  MAGIC MAGNAT IN-SITE GUIDE  (v1.4.6)
+  MAGIC MAGNAT IN-SITE GUIDE  (v1.5.0)
   Situational Zone-by-Zone Leveling Pack for Polestar (Alliance & Horde 1-60)
 ===============================================================================
 
@@ -38,7 +38,9 @@ Polestar into a situational, zone-by-zone questing experience:
 
 REQUIREMENTS
 ------------
-  * Polestar (installed and enabled in WoW Forever).
+  * Polestar and Polestar_Guides (installed and enabled in WoW Forever).
+  * Reads live directly from Polestar_Guides at runtime — whenever Polestar
+    updates its routes, Magic Magnat stays automatically in sync!
 
 
 INSTALLATION
@@ -72,6 +74,8 @@ COMMANDS & UI
   /mg auto                   - Toggle auto-open guide when entering a new zone
   /mg mode [normal|orange|all] - Switch difficulty (Green+Yellow / +Orange / +Grey)
   /mg elites                 - Toggle optional elite/group quests (OFF by default)
+  /mg minimap                - Show or hide the minimap button
+  /mg why                    - Explain why quests are shown/hidden in current zone
   /mg debug                  - Detailed quest breakdown for your current zone
   /mg help                   - Show command help in chat
 
