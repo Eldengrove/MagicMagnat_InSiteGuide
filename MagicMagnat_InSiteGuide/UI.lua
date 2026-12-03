@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.1  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.2  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -342,15 +342,47 @@ actDiv:SetPoint("TOPRIGHT", btnElites, "BOTTOMRIGHT", 0, -6)
 actDiv:SetHeight(1)
 actDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
 
--- Row 3: Primary Gold CTA + Subtle Ghost Danger Action
-local btnOpenCur = CreatePillButton(optBox, 222, 24, isSpanish and "Abrir guia actual  >" or "Open current guide  >")
+-- Row 3: Primary Gold CTA + "[ ? ] Why this step?" + Subtle Ghost Danger Action
+local btnOpenCur = CreatePillButton(optBox, 190, 24, isSpanish and "Abrir guia actual  >" or "Open current guide  >")
 btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -12)
 btnOpenCur._accent = COL_GOLD
 btnOpenCur:SetActiveStyle(true, COL_GOLD)
 
+local btnWhyStep = CreatePillButton(optBox, 26, 24, "?")
+btnWhyStep:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
+btnWhyStep._accent = COL_TEAL
+btnWhyStep:SetActiveStyle(true, COL_TEAL)
+
+btnWhyStep:SetScript("OnClick", function()
+    local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
+    if info then
+        DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat ?]|r |cFFFFFFFF" .. info.title .. "|r")
+        for _, ln in ipairs(info.lines) do
+            DEFAULT_CHAT_FRAME:AddMessage("  " .. ln)
+        end
+    end
+end)
+btnWhyStep:HookScript("OnEnter", function(self)
+    local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFF46DCC8Por que este paso?|r" or "|cFF46DCC8Why this step?|r")
+    if info then
+        GameTooltip:AddLine("|cFFE8C258" .. info.title .. "|r")
+        for _, ln in ipairs(info.lines) do
+            GameTooltip:AddLine(ln, 0.90, 0.92, 0.96, true)
+        end
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(isSpanish and "|cFF9AA4B2Clic para imprimir en el chat (/mg why)|r" or "|cFF9AA4B2Click to print in chat (/mg why)|r", 0.65, 0.72, 0.82)
+    GameTooltip:Show()
+end)
+btnWhyStep:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
 local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
 local btnAbandonZone = CreatePillButton(optBox, 220, 24, isSpanish and "Abandonar misiones de este mapa" or "Abandon current zone quests")
-btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
+btnAbandonZone:SetPoint("LEFT", btnWhyStep, "RIGHT", 6, 0)
 btnAbandonZone._accent = COL_DANGER
 -- Subtle ghost danger styling (quiet by default, vivid crimson on hover)
 btnAbandonZone:SetBackdropColor(0.14, 0.055, 0.065, 0.75)

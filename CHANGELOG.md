@@ -4,6 +4,21 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.4.2] - 2026-12-03
+
+### Added
+- **Dynamic `[ ? ]` ("Why this step?") Button & `/mg why` Command:**
+  - Located right beside `Open current guide >` inside `/mg` (hover for an instant tooltip, or click / type `/mg why` to print in chat).
+  - Dynamically inspects your currently active Polestar guide, step, and waypoint for **any map and any step**:
+    - **Polestar Travel Shortcuts:** Clearly explains when Polestar's flight/travel router suggests flying through a neighboring zone (e.g., Booty Bay -> Sentinel Hill -> North Stranglethorn Vale) just to reach the next hub inside your current map faster — confirming it is *not* a quest in another zone and that you can ride there instead.
+    - **Cross-Border Objectives:** Explains when a quest accepted in your zone has mobs/items just across the border on the same continent (e.g., Hillsbrad Foothills -> Alterac Mountains) and will turn back in at your home zone.
+    - **Step & Hub Summary:** Summarizes the exact actions (`pick up`, `complete`, `turn in`), quest level range, quest names, and reminds you why other `!` marks in town may be hidden by your filters.
+
+### Why this update?
+On huge maps like Stranglethorn Vale, Polestar's travel router sometimes suggests a flight shortcut through an adjacent zone to reach the opposite end of the map faster, which could make players think the addon was sending them out of the zone. The new `[ ? ]` button explains any step on the spot in plain language.
+
+---
+
 ## [1.4.1] - 2026-12-02
 
 ### Changed

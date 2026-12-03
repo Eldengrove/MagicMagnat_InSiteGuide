@@ -1134,6 +1134,161 @@ local function JumpToQuestInCurrentZone(qId, isComplete)
     return true, targetStep
 end
 
+-- Helper: dynamically explain WHY Polestar is currently on this step (works for any map, any step!)
+local function ExplainCurrentStep()
+    if not (Polestar and Polestar.Engine and Polestar.Engine.GetGuide and Polestar.Engine.GetStepIndex) then
+        return nil
+    end
+    local okG, g = pcall(Polestar.Engine.GetGuide)
+    local okI, stepIdx = pcall(Polestar.Engine.GetStepIndex)
+    if not okG or type(g) ~= "table" or not okI or type(stepIdx) ~= "number" or not g.steps or not g.steps[stepIdx] then
+        return {
+            title = isSpanish and "Sin guia activa" or "No active guide",
+            lines = {
+                isSpanish
+                    and "Abre cualquier mapa desde el Radar de Mapas o pulsa 'Abrir guia actual' para empezar."
+                    or  "Open any map from the Map Radar or click 'Open current guide' to get started."
+            }
+        }
+    end
+
+    local step = g.steps[stepIdx]
+    local totalSteps = #g.steps
+    local guideZoneId = tonumber(g.zone)
+    local guideZoneName = GetLocalizedZoneName(guideZoneId, g.zoneName or g.title)
+    local wp = nil
+    if Polestar.Engine.GetWaypoint then
+        local okW, resW = pcall(Polestar.Engine.GetWaypoint)
+        if okW and type(resW) == "table" then wp = resW end
+    end
+
+    local lines = {}
+    local headerTitle = string.format("%s (%d / %d)", guideZoneName, stepIdx, totalSteps)
+
+    -- Detect Zone Completed final banner
+    if stepIdx == totalSteps and type(step.goals) == "table" and #step.goals == 1 and step.goals[1].t == "note" then
+        lines[#lines + 1] = isSpanish
+            and "No quedan mas misiones disponibles en este mapa con tus filtros actuales."
+            or  "No more available quests remain in this map under your current filters."
+        lines[#lines + 1] = isSpanish
+            and "Elige tu siguiente mapa en el Radar de Mapas o activa +Naranjas / Opt-Elites si quieres exprimir mas esta zona."
+            or  "Pick your next map in the Map Radar, or enable +Orange / Opt-Elites to unlock more quests here."
+        return { title = headerTitle, lines = lines }
+    end
+
+    -- Count goal kinds & check cross-border objectives
+    local nAccept, nWork, nTurnin = 0, 0, 0
+    local crossMapId = nil
+    local minQ, maxQ = 99, 0
+    local questTitles = {}
+    local seenQ = {}
+
+    for _, goal in ipairs(step.goals or {}) do
+        local gt = goal.t
+        local gm = tonumber(goal.map)
+        local ql = tonumber(goal.qlvl)
+        if ql then
+            if ql < minQ then minQ = ql end
+            if ql > maxQ then maxQ = ql end
+        end
+        if gt == "accept" then
+            nAccept = nAccept + 1
+        elseif gt == "turnin" then
+            nTurnin = nTurnin + 1
+        elseif gt and WORK_GOAL_TYPES[gt] then
+            nWork = nWork + 1
+            if gm and guideZoneId and gm ~= guideZoneId and not crossMapId then
+                crossMapId = gm
+            end
+        end
+        if goal.quest and goal.title and not seenQ[goal.quest] and #questTitles < 3 then
+            seenQ[goal.quest] = true
+            questTitles[#questTitles + 1] = goal.title
+        end
+    end
+
+    -- 1. Check if Polestar's travel router is currently suggesting a flight/boat shortcut via another zone!
+    local wpMap = wp and tonumber(wp.map) or nil
+    if wp and (wp.travel or (wpMap and guideZoneId and wpMap ~= guideZoneId and not crossMapId)) then
+        local viaName = wpMap and GetLocalizedZoneName(wpMap, nil) or nil
+        if isSpanish then
+            lines[#lines + 1] = "|cFFFFD040Atajo de viaje de Polestar:|r NO es una mision de otro mapa."
+            if viaName and viaName ~= guideZoneName then
+                lines[#lines + 1] = string.format(
+                    "Polestar calcula que pasar por %s es mas rapido para llegar al siguiente campamento de %s. Si prefieres, puedes ir montado sin salir del mapa.",
+                    viaName, guideZoneName
+                )
+            else
+                lines[#lines + 1] = string.format(
+                    "Polestar sugiere un atajo rapido para llegar al siguiente punto de %s. Puedes ir montado si prefieres.",
+                    guideZoneName
+                )
+            end
+        else
+            lines[#lines + 1] = "|cFFFFD040Polestar Travel Shortcut:|r This is NOT a quest in another zone."
+            if viaName and viaName ~= guideZoneName then
+                lines[#lines + 1] = string.format(
+                    "Polestar calculates that traveling via %s is faster to reach the next hub in %s. You can simply ride there inside the zone if you prefer.",
+                    viaName, guideZoneName
+                )
+            else
+                lines[#lines + 1] = string.format(
+                    "Polestar is suggesting a faster travel shortcut to the next hub in %s. You can ride there on your mount if you prefer.",
+                    guideZoneName
+                )
+            end
+        end
+    end
+
+    -- 2. Check cross-border work objective (e.g. Hillsbrad quest whose mobs are across the border in Alterac)
+    if crossMapId then
+        local otherName = GetLocalizedZoneName(crossMapId, nil)
+        if isSpanish then
+            lines[#lines + 1] = string.format(
+                "|cFF46DCC8Objetivo fronterizo:|r esta mision se acepto en %s, pero sus objetivos estan justo cruzando la frontera en %s. Luego volveras a entregarla en %s.",
+                guideZoneName, otherName, guideZoneName
+            )
+        else
+            lines[#lines + 1] = string.format(
+                "|cFF46DCC8Cross-border objective:|r this quest was accepted in %s, while its mobs/items sit just across the border in %s. You will turn it back in at %s.",
+                guideZoneName, otherName, guideZoneName
+            )
+        end
+    end
+
+    -- 3. Summarize what this step is actually doing
+    local actions = {}
+    if nAccept > 0 then
+        actions[#actions + 1] = isSpanish and ("aceptar " .. nAccept) or ("pick up " .. nAccept)
+    end
+    if nWork > 0 then
+        actions[#actions + 1] = isSpanish and ("completar " .. nWork .. " obj.") or ("complete " .. nWork .. " obj.")
+    end
+    if nTurnin > 0 then
+        actions[#actions + 1] = isSpanish and ("entregar " .. nTurnin) or ("turn in " .. nTurnin)
+    end
+    if #actions > 0 then
+        local lvlRange = (minQ <= maxQ) and (minQ == maxQ and (" (Nv. " .. minQ .. ")") or (" (Nv. " .. minQ .. "-" .. maxQ .. ")")) or ""
+        if not isSpanish and lvlRange ~= "" then
+            lvlRange = lvlRange:gsub("Nv%.", "Lv.")
+        end
+        lines[#lines + 1] = (isSpanish and "Paso actual: " or "Current step: ") .. table.concat(actions, ", ") .. lvlRange .. "."
+    end
+
+    if #questTitles > 0 then
+        lines[#lines + 1] = (isSpanish and "Misiones: " or "Quests: ") .. table.concat(questTitles, ", ") .. "."
+    end
+
+    -- 4. Helpful reminder when picking up quests in a hub
+    if nAccept > 0 and #lines < 4 then
+        lines[#lines + 1] = isSpanish
+            and "Si ves otros '!' en este campamento, estan ocultos por nivel (Naranja/Gris) o por Opt/Elites. Habla con el NPC para ver el motivo exacto."
+            or  "If you see other '!' marks in this hub, they are filtered by level (Orange/Grey) or Opt/Elites. Talk to the NPC to see the exact reason."
+    end
+
+    return { title = headerTitle, lines = lines }
+end
+
 -- Expose clean internal API to UI.lua
 MM.isSpanish = isSpanish
 MM.GetSettings = GetSettings
@@ -1145,6 +1300,7 @@ MM.OpenZoneGuideInPolestar = OpenZoneGuideInPolestar
 MM.ExplainHiddenQuest = ExplainHiddenQuest
 MM.GetZoneHiddenBreakdown = GetZoneHiddenBreakdown
 MM.JumpToQuestInCurrentZone = JumpToQuestInCurrentZone
+MM.ExplainCurrentStep = ExplainCurrentStep
 MM.GetGreyMaxLevel = GetGreyMaxLevel
 MM.GetZoneMetaByFacMap = function(fac, mapId)
     return (fac and mapId) and zoneMetaByFacMap[fac .. ":" .. tostring(mapId)] or nil
@@ -1192,6 +1348,18 @@ SlashCmdList["MAGICMAGNATINSITE"] = function(msg)
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg mode [normal|orange|all]|r - Mode: |cFFFFD040" .. cfg.mode .. "|r")
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg elites|r - Toggle optional elite/group quests [" .. (cfg.elites and "|cFF44FF44ON|r" or "|cFFFF6666OFF|r") .. "]")
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg debug|r - Detailed quest breakdown for your current zone")
+        end
+        return
+    end
+
+    -- `/mg why`
+    if cmd == "why" or cmd == "porque" then
+        local info = ExplainCurrentStep()
+        if info then
+            DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat ?]|r |cFFFFFFFF" .. info.title .. "|r")
+            for _, ln in ipairs(info.lines) do
+                DEFAULT_CHAT_FRAME:AddMessage("  " .. ln)
+            end
         end
         return
     end
