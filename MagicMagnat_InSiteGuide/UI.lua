@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.5  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.6  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -292,7 +292,7 @@ local closeBtn = CreatePillButton(header, 24, 24, "X")
 closeBtn:SetPoint("RIGHT", header, "RIGHT", -10, 0)
 closeBtn:SetScript("OnClick", function() frame:Hide() end)
 
--- Cosmic Control Deck (Unified Segmented Difficulty + LED Toggles + Clean Action Bar)
+-- Cosmic Control Deck (100% Unified Polestar Palette: Cosmic Blue = OFF, Champagne Gold = ON)
 local optBox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 optBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -10)
 optBox:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -10, -10)
@@ -303,29 +303,23 @@ local modeTitle = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 modeTitle:SetPoint("TOPLEFT", optBox, "TOPLEFT", 11, -8)
 modeTitle:SetText(isSpanish and "|cFF8E9BB0FILTRO DE DIFICULTAD|r" or "|cFF8E9BB0QUEST DIFFICULTY|r")
 
--- Unified recessed segmented track for the 3 difficulty modes
-local segTrack = CreateFrame("Frame", nil, optBox, "BackdropTemplate")
-segTrack:SetPoint("TOPLEFT", optBox, "TOPLEFT", 10, -24)
-segTrack:SetPoint("TOPRIGHT", optBox, "TOPRIGHT", -10, -24)
-segTrack:SetHeight(26)
-ApplyBox(segTrack, { 0.022, 0.034, 0.072, 0.98 }, { 0.20, 0.26, 0.38, 0.80 })
-
-local btnModeNormal = CreateSegmentButton(segTrack, 148, 24, isSpanish and "Verdes + Amarillas" or "Green + Yellow")
-btnModeNormal:SetPoint("LEFT", segTrack, "LEFT", 1, 0)
+-- Row 1: 3 Uniform Medium Difficulty Buttons (146 x 24)
+local btnModeNormal = CreateLedToggle(optBox, 146, 24, isSpanish and "Verdes + Amarillas" or "Green + Yellow")
+btnModeNormal:SetPoint("TOPLEFT", optBox, "TOPLEFT", 10, -24)
 btnModeNormal._accent = COL_GOLD
 
-local btnModeOrange = CreateSegmentButton(segTrack, 148, 24, isSpanish and "+ Naranjas (+4)" or "+ Orange (+4)")
-btnModeOrange:SetPoint("LEFT", btnModeNormal, "RIGHT", 1, 0)
-btnModeOrange._accent = { 1.0, 0.55, 0.18, 1.0 }
+local btnModeOrange = CreateLedToggle(optBox, 146, 24, isSpanish and "+ Naranjas (+4)" or "+ Orange (+4)")
+btnModeOrange:SetPoint("LEFT", btnModeNormal, "RIGHT", 5, 0)
+btnModeOrange._accent = COL_GOLD
 
-local btnModeAll = CreateSegmentButton(segTrack, 148, 24, isSpanish and "Completista (+Grises)" or "All (+Grey)")
-btnModeAll:SetPoint("LEFT", btnModeOrange, "RIGHT", 1, 0)
-btnModeAll._accent = COL_TEAL
+local btnModeAll = CreateLedToggle(optBox, 146, 24, isSpanish and "Completista (+Grises)" or "All (+Grey)")
+btnModeAll:SetPoint("LEFT", btnModeOrange, "RIGHT", 5, 0)
+btnModeAll._accent = COL_GOLD
 
--- Row 2: LED Indicator Toggles
+-- Row 2: 3 Uniform Medium Toggle Buttons (146 x 24)
 local btnAuto = CreateLedToggle(optBox, 146, 24, isSpanish and "Auto-abrir zona" or "Auto-open zone")
-btnAuto:SetPoint("TOPLEFT", segTrack, "BOTTOMLEFT", 0, -9)
-btnAuto._accent = COL_TEAL
+btnAuto:SetPoint("TOPLEFT", btnModeNormal, "BOTTOMLEFT", 0, -8)
+btnAuto._accent = COL_GOLD
 
 local btnAutoHere = CreateLedToggle(optBox, 146, 24, isSpanish and "Flecha cerca" or "Here arrow")
 btnAutoHere:SetPoint("LEFT", btnAuto, "RIGHT", 5, 0)
@@ -333,7 +327,7 @@ btnAutoHere._accent = COL_GOLD
 
 local btnElites = CreateLedToggle(optBox, 146, 24, "Opt / Elites")
 btnElites:SetPoint("LEFT", btnAutoHere, "RIGHT", 5, 0)
-btnElites._accent = { 0.74, 0.55, 1.0, 1.0 }
+btnElites._accent = COL_GOLD
 
 -- Subtle hairline divider before actions
 local actDiv = optBox:CreateTexture(nil, "ARTWORK")
@@ -342,32 +336,19 @@ actDiv:SetPoint("TOPRIGHT", btnElites, "BOTTOMRIGHT", 0, -6)
 actDiv:SetHeight(1)
 actDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
 
--- Row 3: Primary Gold CTA + Subtle Ghost Danger Action
-local btnOpenCur = CreatePillButton(optBox, 222, 24, isSpanish and "Abrir guia actual  >" or "Open current guide  >")
+-- Row 3: Uniform Medium-Width Actions (Polestar Gold primary + Polestar Blue secondary)
+local btnOpenCur = CreatePillButton(optBox, 146, 24, isSpanish and "Abrir guia actual" or "Open current guide")
 btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -12)
 btnOpenCur._accent = COL_GOLD
 btnOpenCur:SetActiveStyle(true, COL_GOLD)
 
 local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
-local btnAbandonZone = CreatePillButton(optBox, 220, 24, isSpanish and "Abandonar misiones de este mapa" or "Abandon current zone quests")
-btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 6, 0)
-btnAbandonZone._accent = COL_DANGER
--- Subtle ghost danger styling (quiet by default, vivid crimson on hover)
-btnAbandonZone:SetBackdropColor(0.14, 0.055, 0.065, 0.75)
-btnAbandonZone:SetBackdropBorderColor(0.55, 0.22, 0.22, 0.65)
-btnAbandonZone.label:SetTextColor(0.86, 0.56, 0.56)
-btnAbandonZone:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.32, 0.09, 0.10, 0.98)
-    self:SetBackdropBorderColor(0.95, 0.38, 0.34, 1.0)
-    self.label:SetTextColor(1.0, 0.82, 0.82)
-end)
-btnAbandonZone:SetScript("OnLeave", function(self)
-    self:SetBackdropColor(0.14, 0.055, 0.065, 0.75)
-    self:SetBackdropBorderColor(0.55, 0.22, 0.22, 0.65)
-    self.label:SetTextColor(0.86, 0.56, 0.56)
-end)
+local btnAbandonZone = CreatePillButton(optBox, 146, 24, isSpanish and "Abandonar zona" or "Abandon zone")
+btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 5, 0)
+btnAbandonZone._accent = COL_GOLD
+btnAbandonZone:SetActiveStyle(false, COL_GOLD)
 
--- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill
+-- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill (Unified Polestar Gold/Blue)
 local currentTab = "radar" -- "radar" | "active"
 
 local btnTabRadar = CreateUnderlineTab(frame, 146, 24, "")
@@ -376,16 +357,16 @@ btnTabRadar._accent = COL_GOLD
 
 local btnTabActive = CreateUnderlineTab(frame, 152, 24, "")
 btnTabActive:SetPoint("LEFT", btnTabRadar, "RIGHT", 4, 0)
-btnTabActive._accent = COL_TEAL
+btnTabActive._accent = COL_GOLD
 
-local btnSortMode = CreatePillButton(frame, 148, 21, "")
-btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -9)
+local btnSortMode = CreatePillButton(frame, 146, 22, "")
+btnSortMode:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -8)
 btnSortMode._accent = COL_GOLD
 
-local COL_READY = { 0.27, 0.88, 0.45, 1.00 }
-local btnTurnInReady = CreatePillButton(frame, 148, 21, "")
-btnTurnInReady:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -9)
-btnTurnInReady._accent = COL_READY
+local COL_READY = COL_GOLD
+local btnTurnInReady = CreatePillButton(frame, 146, 22, "")
+btnTurnInReady:SetPoint("TOPRIGHT", optBox, "BOTTOMRIGHT", 0, -8)
+btnTurnInReady._accent = COL_GOLD
 btnTurnInReady:Hide()
 
 -- Scroll Container
@@ -744,25 +725,25 @@ local function RefreshUI()
 
     playerBadge:SetText(string.format("%s %d  |  %s", isSpanish and "Nv." or "Lv.", lvl, facLabel))
 
-    -- Update Mode buttons
+    -- Update Mode buttons (Unified Polestar Gold = active, Polestar Blue = inactive)
     btnModeNormal:SetActiveStyle(cfg.mode == "normal", COL_GOLD)
-    btnModeOrange:SetActiveStyle(cfg.mode == "orange", { 1.0, 0.55, 0.18, 1.0 })
-    btnModeAll:SetActiveStyle(cfg.mode == "all", COL_TEAL)
+    btnModeOrange:SetActiveStyle(cfg.mode == "orange", COL_GOLD)
+    btnModeAll:SetActiveStyle(cfg.mode == "all", COL_GOLD)
 
-    -- Update LED Toggle buttons (lit dot indicates ON/OFF cleanly)
-    btnAuto:SetActiveStyle(cfg.autoOpen, COL_TEAL)
+    -- Update LED Toggle buttons (Unified Polestar Gold = ON, Polestar Blue = OFF)
+    btnAuto:SetActiveStyle(cfg.autoOpen, COL_GOLD)
     btnAutoHere:SetActiveStyle(cfg.autoAimHere, COL_GOLD)
-    btnElites:SetActiveStyle(cfg.elites, { 0.74, 0.55, 1.0, 1.0 })
+    btnElites:SetActiveStyle(cfg.elites, COL_GOLD)
 
-    -- Update Sort Mode pill
+    -- Update Sort Mode pill (Unified Polestar Gold / Blue)
     if cfg.sameContFirst then
         btnSortMode.label:SetText(isSpanish and "Orden: Mi continente" or "Sort: My continent")
         btnSortMode._accent = COL_GOLD
         btnSortMode:SetActiveStyle(true, COL_GOLD)
     else
         btnSortMode.label:SetText(isSpanish and "Orden: Mas misiones" or "Sort: Most quests")
-        btnSortMode._accent = COL_TEAL
-        btnSortMode:SetActiveStyle(true, COL_TEAL)
+        btnSortMode._accent = COL_GOLD
+        btnSortMode:SetActiveStyle(false, COL_GOLD)
     end
 
     -- Refresh live quest counts
@@ -794,7 +775,7 @@ local function RefreshUI()
     else
         btnTabActive.label:SetText(string.format(isSpanish and "Mis Misiones (%d)" or "Active Here (%d)", #activeHere))
     end
-    btnTabActive:SetActiveStyle(currentTab == "active", readyCount > 0 and COL_READY or COL_TEAL)
+    btnTabActive:SetActiveStyle(currentTab == "active", COL_GOLD)
 
     -- Hide all pooled rows first
     for _, r in ipairs(rowPool) do r:Hide() end

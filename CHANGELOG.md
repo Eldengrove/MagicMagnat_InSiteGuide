@@ -4,6 +4,15 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.4.6] - 2026-12-03
+
+### Changed
+- **Unified Polestar Control Deck Palette & Uniform Button Grid (`/mg`):**
+  - Standardized all difficulty, toggle, and action buttons to a clean, uniform `146x24` grid with consistent alignment.
+  - Replaced mixed accent colors (green, purple, orange, teal) with a cohesive **Polestar Blue (inactive) / Polestar Champagne Gold (active)** palette across all buttons, LED indicators, sort pill, and underline tabs.
+
+---
+
 ## [1.4.5] - 2026-12-03
 
 ### Changed

@@ -1,5 +1,5 @@
 ===============================================================================
-  MAGIC MAGNAT IN-SITE GUIDE  (v1.4.5)
+  MAGIC MAGNAT IN-SITE GUIDE  (v1.4.6)
   Situational Zone-by-Zone Leveling Pack for Polestar (Alliance & Horde 1-60)
 ===============================================================================
 
