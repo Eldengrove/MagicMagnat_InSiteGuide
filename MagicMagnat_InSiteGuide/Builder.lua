@@ -1289,6 +1289,130 @@ local function ExplainCurrentStep()
     return { title = headerTitle, lines = lines }
 end
 
+-- Helper: dynamically explain a SINGLE quest goal row inside Polestar's tracker
+local function ExplainGoal(goal)
+    if type(goal) ~= "table" then return nil end
+    local okG, g = pcall(function() return Polestar and Polestar.Engine and Polestar.Engine.GetGuide and Polestar.Engine.GetGuide() end)
+    local guideZoneId = (okG and type(g) == "table") and tonumber(g.zone) or nil
+    local guideZoneName = (okG and type(g) == "table") and GetLocalizedZoneName(guideZoneId, g.zoneName or g.title) or ""
+
+    local lvl = (UnitLevel and UnitLevel("player")) or 1
+    if not lvl or lvl < 1 then lvl = 1 end
+    local greyMax = GetGreyMaxLevel(lvl)
+
+    local qId = goal.quest and tonumber(goal.quest) or nil
+    local ql = goal.qlvl and tonumber(goal.qlvl) or nil
+    if not ql and qId and guideZoneId then
+        local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
+        local curMeta = zoneMetaByFacMap[myFac .. ":" .. tostring(guideZoneId)]
+        if curMeta and curMeta.questLevels then ql = curMeta.questLevels[qId] end
+    end
+
+    local title = goal.title or (qId and ("Quest #" .. tostring(qId))) or (isSpanish and "Objetivo actual" or "Current objective")
+    local lines = {}
+
+    -- Difficulty color label
+    if ql then
+        local diffLbl
+        if ql <= greyMax then
+            diffLbl = isSpanish and "|cFF888888Gris|r" or "|cFF888888Grey|r"
+        elseif ql <= (lvl - 3) then
+            diffLbl = isSpanish and "|cFF44FF44Verde|r" or "|cFF44FF44Green|r"
+        elseif ql <= (lvl + 2) then
+            diffLbl = isSpanish and "|cFFFFFF00Amarilla|r" or "|cFFFFFF00Yellow|r"
+        elseif ql <= (lvl + 4) then
+            diffLbl = isSpanish and "|cFFFF8020Naranja|r" or "|cFFFF8020Orange|r"
+        else
+            diffLbl = isSpanish and "|cFFFF4444Roja|r" or "|cFFFF4444Red|r"
+        end
+        lines[#lines + 1] = string.format(
+            isSpanish and "Nivel de mision: |cFFFFFFFF%d|r (%s)" or "Quest level: |cFFFFFFFF%d|r (%s)",
+            ql, diffLbl
+        )
+    end
+
+    -- Exact action explanation
+    local gt = goal.t
+    local npc = goal.npcName or goal.target or goal.objName
+    if gt == "accept" then
+        lines[#lines + 1] = isSpanish
+            and ("Accion: Aceptar mision" .. (npc and (" con " .. npc) or "") .. " en " .. guideZoneName .. ".")
+            or  ("Action: Pick up quest" .. (npc and (" from " .. npc) or "") .. " in " .. guideZoneName .. ".")
+    elseif gt == "turnin" then
+        lines[#lines + 1] = isSpanish
+            and ("Accion: Entregar mision completada" .. (npc and (" a " .. npc) or "") .. ".")
+            or  ("Action: Turn in completed quest" .. (npc and (" to " .. npc) or "") .. ".")
+    elseif gt == "kill" then
+        lines[#lines + 1] = isSpanish
+            and ("Accion: Matar objetivo" .. (npc and (" (" .. npc .. ")") or "") .. " para avanzar la mision.")
+            or  ("Action: Kill target" .. (npc and (" (" .. npc .. ")") or "") .. " to progress this quest.")
+    elseif gt == "collect" then
+        local itemN = goal.itemName or npc
+        lines[#lines + 1] = isSpanish
+            and ("Accion: Recoger objeto" .. (itemN and (" (" .. itemN .. ")") or "") .. ".")
+            or  ("Action: Collect item" .. (itemN and (" (" .. itemN .. ")") or "") .. ".")
+    elseif gt then
+        lines[#lines + 1] = (isSpanish and "Accion: Completar objetivo (" or "Action: Complete objective (") .. tostring(gt) .. ")."
+    end
+
+    -- Cross-border objective check
+    local gMap = tonumber(goal.map)
+    if gMap and guideZoneId and gMap ~= guideZoneId then
+        local otherName = GetLocalizedZoneName(gMap, nil)
+        if isSpanish then
+            lines[#lines + 1] = string.format(
+                "|cFF46DCC8Objetivo fronterizo:|r esta mision pertenece a %s, pero este paso se hace justo en %s. Luego volveras a %s.",
+                guideZoneName, otherName, guideZoneName
+            )
+        else
+            lines[#lines + 1] = string.format(
+                "|cFF46DCC8Cross-border objective:|r this quest belongs to %s, while this step takes place just across the border in %s.",
+                guideZoneName, otherName
+            )
+        end
+    end
+
+    -- Active Polestar travel shortcut check
+    local wp = nil
+    if Polestar and Polestar.Engine and Polestar.Engine.GetWaypoint then
+        local okW, resW = pcall(Polestar.Engine.GetWaypoint)
+        if okW and type(resW) == "table" then wp = resW end
+    end
+    local wpMap = wp and tonumber(wp.map) or nil
+    if wp and (wp.travel or (wpMap and guideZoneId and wpMap ~= guideZoneId and wpMap ~= gMap)) then
+        local viaName = wpMap and GetLocalizedZoneName(wpMap, nil) or nil
+        if isSpanish then
+            lines[#lines + 1] = "|cFFFFD040Atajo de vuelo de Polestar:|r " .. (viaName
+                and ("Polestar sugiere pasar por " .. viaName .. " para llegar antes; puedes ir montado dentro de " .. guideZoneName .. ".")
+                or  ("Polestar sugiere un atajo rapido; puedes ir montado si prefieres."))
+        else
+            lines[#lines + 1] = "|cFFFFD040Polestar Travel Shortcut:|r " .. (viaName
+                and ("Polestar suggests flying via " .. viaName .. " to arrive faster; you can simply ride inside " .. guideZoneName .. ".")
+                or  ("Polestar suggests a faster travel route; you can ride there if you prefer."))
+        end
+    end
+
+    -- Chain prerequisite info
+    if type(goal.pre) == "table" and #goal.pre > 0 then
+        lines[#lines + 1] = isSpanish
+            and "Parte de una cadena de misiones (prerrequisito completado)."
+            or  "Part of a quest chain (prerequisite completed)."
+    end
+
+    -- Optional / Manually adopted note
+    if goal.optional then
+        lines[#lines + 1] = isSpanish
+            and "|cFFBB88FFMision Opcional / Elite.|r"
+            or  "|cFFBB88FFOptional / Elite quest.|r"
+    elseif qId and ql and IsOnQuestSafe(qId) and not IsQuestInMode(ql, lvl, GetSettings().mode) then
+        lines[#lines + 1] = isSpanish
+            and "|cFF46DCC8Adoptada automaticamente:|r esta fuera de tu filtro de nivel pero la llevas activa en el registro."
+            or  "|cFF46DCC8Auto-adopted:|r outside your level filter, kept active because it is in your Quest Log."
+    end
+
+    return { title = title, lines = lines }
+end
+
 -- Expose clean internal API to UI.lua
 MM.isSpanish = isSpanish
 MM.GetSettings = GetSettings
@@ -1301,6 +1425,7 @@ MM.ExplainHiddenQuest = ExplainHiddenQuest
 MM.GetZoneHiddenBreakdown = GetZoneHiddenBreakdown
 MM.JumpToQuestInCurrentZone = JumpToQuestInCurrentZone
 MM.ExplainCurrentStep = ExplainCurrentStep
+MM.ExplainGoal = ExplainGoal
 MM.GetGreyMaxLevel = GetGreyMaxLevel
 MM.GetZoneMetaByFacMap = function(fac, mapId)
     return (fac and mapId) and zoneMetaByFacMap[fac .. ":" .. tostring(mapId)] or nil

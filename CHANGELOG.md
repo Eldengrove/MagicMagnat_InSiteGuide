@@ -4,6 +4,21 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.4.4] - 2026-12-03
+
+### Added
+- **Individual Per-Mission `?` Micro-Buttons on Polestar's Tracker (`PolestarGuideFrame`):**
+  - Replaced the single corner `?` button with individual `16x16` cosmic `?` micro-buttons docked cleanly along the outer right edge of **each visible mission row** in Polestar's tracker (100% skin-safe, zero Polestar core edits).
+  - Hovering over any mission's `?` dynamically explains **that specific quest/objective** in your client's language (English / Spanish + native WoW zone names):
+    - Quest level & difficulty color (`Green`, `Yellow`, `Orange`, `Grey`).
+    - Exact action & NPC/target (`Pick up`, `Kill`, `Collect`, `Turn in`).
+    - Cross-border explanation if the objective sits across a same-continent zone border.
+    - Polestar travel shortcut explanation if Polestar's router suggests flying through a neighboring zone.
+    - Chain prerequisite, Optional/Elite, or Auto-Adopted status notes.
+  - Clicking any `?` prints that mission's explanation cleanly to chat.
+
+---
+
 ## [1.4.3] - 2026-12-03
 
 ### Changed

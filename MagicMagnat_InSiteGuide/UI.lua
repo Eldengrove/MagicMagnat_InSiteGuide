@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.3  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.4.4  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -1410,22 +1410,20 @@ if QuestFrame and MM.ExplainHiddenQuest then
 end
 
 -- =============================================================================
--- Discreet "?" Micro-Button Anchored Directly to Polestar's Tracker Window
--- (Zero Polestar core edits! Only visible when a Magic Magnat guide is active)
+-- Individual Per-Mission "?" Micro-Buttons on Polestar's Tracker Rows
+-- (Zero Polestar core edits! One discreet 16x16 '?' right beside each mission)
 -- =============================================================================
-local trackerWhyBtn = nil
-local function EnsureTrackerWhyButton()
-    if trackerWhyBtn then return trackerWhyBtn end
-    local pgf = _G.PolestarGuideFrame or (Polestar and Polestar.UI and Polestar.UI.GuideFrame and Polestar.UI.GuideFrame.frame)
-    if not pgf then return nil end
+local rowWhyButtons = {}
 
-    local btn = CreateFrame("Button", "MagicMagnatTrackerWhyBtn", pgf, "BackdropTemplate")
-    btn:SetSize(20, 20)
-    -- Docked neatly just outside the top-right corner of Polestar's tracker (skin-safe, zero overlap!)
-    btn:SetPoint("TOPLEFT", pgf, "TOPRIGHT", 3, -2)
+local function GetOrCreateRowWhyButton(index, pgf)
+    local btn = rowWhyButtons[index]
+    if btn then return btn end
+
+    btn = CreateFrame("Button", "MagicMagnatRowWhyBtn" .. index, pgf, "BackdropTemplate")
+    btn:SetSize(16, 16)
     btn:SetFrameStrata("MEDIUM")
-    btn:SetFrameLevel((pgf:GetFrameLevel() or 5) + 5)
-    ApplyBox(btn, { 0.035, 0.055, 0.115, 0.92 }, { 0.275, 0.863, 0.784, 0.75 })
+    btn:SetFrameLevel((pgf:GetFrameLevel() or 5) + 8)
+    ApplyBox(btn, { 0.035, 0.055, 0.115, 0.90 }, { 0.275, 0.863, 0.784, 0.72 })
 
     local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     lbl:SetPoint("CENTER", 0, 0)
@@ -1437,9 +1435,10 @@ local function EnsureTrackerWhyButton()
         self:SetBackdropColor(0.08, 0.14, 0.24, 0.98)
         self:SetBackdropBorderColor(0.91, 0.76, 0.34, 1.0)
         self.label:SetTextColor(0.91, 0.76, 0.34)
-        local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
+        local goal = self._psGoal
+        local info = (goal and MM.ExplainGoal and MM.ExplainGoal(goal)) or (MM.ExplainCurrentStep and MM.ExplainCurrentStep())
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine(isSpanish and "|cFF46DCC8Magic Magnat - Por que este paso?|r" or "|cFF46DCC8Magic Magnat - Why this step?|r")
+        GameTooltip:AddLine(isSpanish and "|cFF46DCC8Magic Magnat - Info de mision|r" or "|cFF46DCC8Magic Magnat - Quest Info|r")
         if info then
             GameTooltip:AddLine("|cFFE8C258" .. info.title .. "|r")
             for _, ln in ipairs(info.lines) do
@@ -1447,19 +1446,20 @@ local function EnsureTrackerWhyButton()
             end
         end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(isSpanish and "|cFF9AA4B2Clic para imprimir en el chat (/mg why)|r" or "|cFF9AA4B2Click to print in chat (/mg why)|r", 0.65, 0.72, 0.82)
+        GameTooltip:AddLine(isSpanish and "|cFF9AA4B2Clic para imprimir en el chat|r" or "|cFF9AA4B2Click to print in chat|r", 0.65, 0.72, 0.82)
         GameTooltip:Show()
     end)
 
     btn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(0.035, 0.055, 0.115, 0.92)
-        self:SetBackdropBorderColor(0.275, 0.863, 0.784, 0.75)
+        self:SetBackdropColor(0.035, 0.055, 0.115, 0.90)
+        self:SetBackdropBorderColor(0.275, 0.863, 0.784, 0.72)
         self.label:SetTextColor(0.275, 0.863, 0.784)
         GameTooltip:Hide()
     end)
 
-    btn:SetScript("OnClick", function()
-        local info = MM.ExplainCurrentStep and MM.ExplainCurrentStep() or nil
+    btn:SetScript("OnClick", function(self)
+        local goal = self._psGoal
+        local info = (goal and MM.ExplainGoal and MM.ExplainGoal(goal)) or (MM.ExplainCurrentStep and MM.ExplainCurrentStep())
         if info then
             DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat ?]|r |cFFFFFFFF" .. info.title .. "|r")
             for _, ln in ipairs(info.lines) do
@@ -1468,28 +1468,94 @@ local function EnsureTrackerWhyButton()
         end
     end)
 
-    trackerWhyBtn = btn
+    btn:Hide()
+    rowWhyButtons[index] = btn
     return btn
 end
 
-local function UpdateTrackerWhyVisibility()
-    local btn = EnsureTrackerWhyButton()
-    if not btn then return end
-    local ok, g = pcall(function() return Polestar and Polestar.Engine and Polestar.Engine.GetGuide and Polestar.Engine.GetGuide() end)
-    if ok and type(g) == "table" and g.pack == "magicmagnat-insite" then
-        btn:Show()
-    else
-        btn:Hide()
+local function HideAllRowWhyButtons()
+    for _, b in ipairs(rowWhyButtons) do
+        b._psGoal = nil
+        b:Hide()
     end
 end
 
+local function UpdatePerMissionWhyButtons()
+    local gf = Polestar and Polestar.UI and Polestar.UI.GuideFrame
+    local pgf = _G.PolestarGuideFrame or (gf and gf.frame)
+    local rows = gf and gf.rows
+    if not pgf or not rows or not pgf:IsShown() then
+        HideAllRowWhyButtons()
+        return
+    end
+
+    local ok, g = pcall(function() return Polestar and Polestar.Engine and Polestar.Engine.GetGuide and Polestar.Engine.GetGuide() end)
+    if not ok or type(g) ~= "table" or g.pack ~= "magicmagnat-insite" then
+        HideAllRowWhyButtons()
+        return
+    end
+
+    local pgfTop = pgf:GetTop()
+    local pgfBot = pgf:GetBottom()
+    local used = 0
+
+    for _, r in ipairs(rows) do
+        if r and r:IsShown() and type(r.psGoal) == "table" and r.psGoal.quest then
+            local _, rCy = r:GetCenter()
+            local visibleVert = (not pgfTop or not pgfBot or not rCy) or (rCy <= (pgfTop - 16) and rCy >= (pgfBot + 8))
+            if visibleVert then
+                used = used + 1
+                local btn = GetOrCreateRowWhyButton(used, pgf)
+                btn._psGoal = r.psGoal
+                btn:ClearAllPoints()
+                -- Docked cleanly right outside Polestar's right edge, vertically aligned with THIS mission row!
+                btn:SetPoint("LEFT", pgf, "RIGHT", 4, 0)
+                btn:SetPoint("CENTER", r, "CENTER", 0, 0)
+                -- Re-apply X anchor cleanly using Y offset relative to pgf top so it never stretches
+                if pgfTop and rCy then
+                    btn:ClearAllPoints()
+                    btn:SetPoint("LEFT", pgf, "TOPRIGHT", 4, -(pgfTop - rCy))
+                end
+                btn:Show()
+            end
+        end
+    end
+
+    for i = used + 1, #rowWhyButtons do
+        rowWhyButtons[i]._psGoal = nil
+        rowWhyButtons[i]:Hide()
+    end
+end
+
+local whyRefreshQueued = false
+local function QueuePerMissionWhyUpdate()
+    if whyRefreshQueued then return end
+    whyRefreshQueued = true
+    C_Timer.After(0.08, function()
+        whyRefreshQueued = false
+        UpdatePerMissionWhyButtons()
+    end)
+end
+
 if Polestar and Polestar.On then
-    Polestar.On("GUIDE_CHANGED", function() C_Timer.After(0.1, UpdateTrackerWhyVisibility) end)
-    Polestar.On("STEP_CHANGED", function() C_Timer.After(0.1, UpdateTrackerWhyVisibility) end)
+    Polestar.On("GUIDE_CHANGED", QueuePerMissionWhyUpdate)
+    Polestar.On("STEP_CHANGED", QueuePerMissionWhyUpdate)
+    Polestar.On("STATE_CHANGED", QueuePerMissionWhyUpdate)
 end
 
 local whyInit = CreateFrame("Frame")
 whyInit:RegisterEvent("PLAYER_ENTERING_WORLD")
-whyInit:SetScript("OnEvent", function()
-    C_Timer.After(1.5, UpdateTrackerWhyVisibility)
+whyInit:RegisterEvent("QUEST_LOG_UPDATE")
+whyInit:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_ENTERING_WORLD" then
+        C_Timer.After(1.5, function()
+            local gf = Polestar and Polestar.UI and Polestar.UI.GuideFrame
+            if gf and type(gf.Refresh) == "function" and hooksecurefunc then
+                pcall(hooksecurefunc, gf, "Refresh", QueuePerMissionWhyUpdate)
+            end
+            UpdatePerMissionWhyButtons()
+        end)
+    else
+        QueuePerMissionWhyUpdate()
+    end
 end)
