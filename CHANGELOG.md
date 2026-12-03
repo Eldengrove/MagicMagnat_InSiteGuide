@@ -4,6 +4,13 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.4.5] - 2026-12-03
+
+### Changed
+- **Removed tracker `?` overlay buttons** for a cleaner, clutter-free Polestar tracker appearance (the `/mg why` slash command remains available in chat whenever you want a step explanation).
+
+---
+
 ## [1.4.4] - 2026-12-03
 
 ### Added
