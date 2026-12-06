@@ -42,7 +42,7 @@ Use **Magic Magnat** when you want to pick a zone and play through it seamlessly
 
 ---
 
-## Features in Detail (v1.5.0) — [Full Changelog](CHANGELOG.md)
+## Features in Detail (v1.5.1) — [Full Changelog](CHANGELOG.md)
 
 ### 1. One Unified Guide Per Map (Alliance & Horde, 1–60)
 All multi-zone leveling fragments are cleanly merged into **one self-contained guide per map**. Cross-border objectives on the same continent (for example, quests accepted in Hillsbrad Foothills whose mobs live just across the border in Alterac Mountains) automatically stay together in the quest's home zone so chains never break or ask you to turn in before killing.
@@ -63,7 +63,9 @@ Guides automatically refresh as you level up using Polestar's official `Polestar
 Click the draggable **Minimap Button** (or type `/mg` / `/magnat`) to open a Polestar-styled floating panel featuring:
 - **Live Zone Ranking:** Every map for your faction that has available quests for your current level, ranked with **your current continent first** (`[EK]` / `[KAL]`).
 - **Color-Coded Quest Counts:** See exact counts broken down by Orange, Yellow, Green, and Grey quests before you travel there, respecting prerequisite chains (`pre`) and class/race restrictions (`only`).
-- **1-Click Launch:** Click any zone card (or its `Open` button) to open that zone's guide directly in Polestar.
+- **1-Click Launch:** Click the `Open` button on any zone card to open that zone's guide directly in Polestar (hovering anywhere on the row displays real zone completion %, active quest alerts, and hidden quest breakdowns).
+- **World Map Click-to-Focus (`M`):** Left-click any Polestar quest marker (`!`, `?`, objective icon, or shaded mob area) on the World Map while running a Magic Magnat guide to instantly jump your guide, route line, and 3D arrow straight to that quest — including smart multi-zone targeting when a quest has multiple spawn zones.
+- **My-Level Mobs Only Filter (`My-level mobs`):** Enabled by default; filters out higher-level or unsafe alternative spawn zones on multi-spot quests so Polestar's arrow and *"While you're here"* always send you to mobs around your current level.
 
 ### 6. 1-Click Difficulty Modes & Optional Elites Toggle
 All preferences are saved automatically in `MagicMagnatDB` and update both the Map Radar and your active guides live:

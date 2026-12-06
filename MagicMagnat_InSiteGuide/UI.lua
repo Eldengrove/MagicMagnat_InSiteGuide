@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.0  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.1  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -347,6 +347,10 @@ local btnAbandonZone = CreatePillButton(optBox, 146, 24, isSpanish and "Abandona
 btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 5, 0)
 btnAbandonZone._accent = COL_GOLD
 btnAbandonZone:SetActiveStyle(false, COL_GOLD)
+
+local btnSafeMobs = CreateLedToggle(optBox, 146, 24, isSpanish and "Mobs de mi nivel" or "My-level mobs")
+btnSafeMobs:SetPoint("LEFT", btnAbandonZone, "RIGHT", 5, 0)
+btnSafeMobs._accent = COL_GOLD
 
 -- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill (Unified Polestar Gold/Blue)
 local currentTab = "radar" -- "radar" | "active"
@@ -497,7 +501,7 @@ local function GetOrCreateRow(index)
                     if bd.pre > 0  then GameTooltip:AddLine(string.format("  Cadena previa: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85) end
                 end
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("|cFF46DCC8Clic:|r abrir guia de esta zona en Polestar", 0.75, 0.85, 0.95)
+                GameTooltip:AddLine("|cFF46DCC8Pulsa Abrir|r para cargar esta zona en Polestar", 0.75, 0.85, 0.95)
             else
                 GameTooltip:AddLine(string.format("Progress: |cFFFFFFFF%d / %d|r (%d%%)", bd.done, totalQ, pct), 0.9, 0.9, 0.9)
                 if bd.active > 0 then
@@ -513,7 +517,7 @@ local function GetOrCreateRow(index)
                     if bd.pre > 0  then GameTooltip:AddLine(string.format("  Missing pre: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85) end
                 end
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("|cFF46DCC8Click:|r open this zone's guide in Polestar", 0.75, 0.85, 0.95)
+                GameTooltip:AddLine("|cFF46DCC8Click Open|r to load this zone in Polestar", 0.75, 0.85, 0.95)
             end
             GameTooltip:Show()
         end
@@ -734,6 +738,7 @@ local function RefreshUI()
     btnAuto:SetActiveStyle(cfg.autoOpen, COL_GOLD)
     btnAutoHere:SetActiveStyle(cfg.autoAimHere, COL_GOLD)
     btnElites:SetActiveStyle(cfg.elites, COL_GOLD)
+    btnSafeMobs:SetActiveStyle(cfg.safeMobs, COL_GOLD)
 
     -- Update Sort Mode pill (Unified Polestar Gold / Blue)
     if cfg.sameContFirst then
@@ -828,7 +833,7 @@ local function RefreshUI()
                     DEFAULT_CHAT_FRAME:AddMessage((isSpanish and "|cFFFFB020[Magic Magnat]|r Guia abierta: |cFFFFFFFF" or "|cFFFFB020[Magic Magnat]|r Opened guide: |cFFFFFFFF") .. metaRef.zoneName .. "|r")
                 end
             end
-            row:SetScript("OnClick", openThis)
+            row:SetScript("OnClick", nil)
             row.openBtn:SetScript("OnClick", openThis)
 
             row:Show()
@@ -927,7 +932,7 @@ local function RefreshUI()
             curMeta.zoneName, curMeta.lastTotal or 0
         ))
     else
-        footerText:SetText(isSpanish and "Haz clic en cualquier mapa para abrir su guia en Polestar." or "Click any map to open its guide in Polestar.")
+        footerText:SetText(isSpanish and "Pulsa Abrir en cualquier mapa para cargar su guia en Polestar." or "Click Open on any map to load its guide in Polestar.")
     end
 end
 
@@ -999,6 +1004,25 @@ btnElites:HookScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 btnElites:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+btnSafeMobs:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.safeMobs = not cfg.safeMobs
+    MM.RefreshAllZones(true, true)
+    RefreshUI()
+end)
+
+btnSafeMobs:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFE8C258Solo monstruos de mi nivel|r" or "|cFFE8C258My-Level Mobs Only|r")
+    GameTooltip:AddLine(isSpanish
+        and "En misiones con varias zonas de spawn, oculta zonas con bichos muy altos o alternativas peligrosas para que la flecha y 'Ya que estas aqui' te manden siempre a bichos de tu nivel."
+        or  "For quests with multiple spawn zones, filters out higher-level or unsafe alternative spots so the arrow and 'While you're here' always send you to mobs around your level.", 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+end)
+btnSafeMobs:HookScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 

@@ -1,6 +1,6 @@
 -- =============================================================================
--- Magic Magnat In-Site Guide // Builder v1.5.0 (Live Polestar_Guides Sync!)
--- Reads Polestar's official leveling guides LIVE at runtime (~15 KB addon,
+-- Magic Magnat In-Site Guide // Builder v1.5.1 (Live Sync + Map Click-to-Focus)
+-- Reads Polestar's official leveling guides LIVE at runtime (~32 KB addon,
 -- auto-updates forever whenever Polestar updates its routes, zero core edits!):
 --  * Zero cross-zone travel (strips fly, boat, hearth, portal, train, goto, etc.)
 --  * Same-continent quest cohesion (accept -> work -> turnin stay together)
@@ -37,6 +37,9 @@ local function GetSettings()
     end
     if type(MagicMagnatDB.hideMinimap) ~= "boolean" then
         MagicMagnatDB.hideMinimap = false
+    end
+    if type(MagicMagnatDB.safeMobs) ~= "boolean" then
+        MagicMagnatDB.safeMobs = true
     end
     return MagicMagnatDB
 end
@@ -217,7 +220,68 @@ local function IsQuestInMode(qlvl, playerLvl, mode)
     end
 end
 
-local function CloneGoal(goal, includeElites)
+-- Filter multi-spot spawn lists (`spotsPacked`: "x,y,z,r,n,alt,lvl;...") so Polestar's
+-- arrow and "While you're here" never send a player into high-level or unsafe alternative
+-- spawn zones when mobs of their level exist elsewhere on the same map (e.g. STV q=605).
+local function FilterSpotsByLevel(packedStr, playerLvl, mode)
+    if type(packedStr) ~= "string" or not packedStr:find(";", 1, true) then
+        return packedStr, nil, nil
+    end
+    local maxMobLvl = (mode == "normal") and (playerLvl + 2) or (playerLvl + 4)
+    local kept = {}
+    local firstX, firstY = nil, nil
+
+    for spot in packedStr:gmatch("[^;]+") do
+        -- Parse up to 7 comma-separated fields: x,y,z,r,n,alt,lvl
+        local fields = {}
+        local startPos = 1
+        while true do
+            local comma = spot:find(",", startPos, true)
+            if comma then
+                fields[#fields + 1] = spot:sub(startPos, comma - 1)
+                startPos = comma + 1
+            else
+                fields[#fields + 1] = spot:sub(startPos)
+                break
+            end
+        end
+        local isAlt = (fields[6] == "1")
+        local mobLvl = (fields[7] and fields[7] ~= "") and tonumber(fields[7]) or nil
+
+        -- Keep:
+        --  * Any primary spot (not alt) whose mob level is unknown or <= maxMobLvl
+        --  * Any alt spot whose mob level is explicitly known AND <= maxMobLvl
+        -- Drop:
+        --  * Any spot with mobLvl > maxMobLvl
+        --  * Any alt spot with unknown mobLvl (often higher-level fallback zones like STV lvl 40 crocs/basilisks)
+        local isSafe = false
+        if not isAlt then
+            if not mobLvl or mobLvl <= maxMobLvl then
+                isSafe = true
+            end
+        else
+            if mobLvl and mobLvl <= maxMobLvl then
+                isSafe = true
+            end
+        end
+
+        if isSafe then
+            kept[#kept + 1] = spot
+            if not firstX then
+                firstX = tonumber(fields[1])
+                firstY = tonumber(fields[2])
+            end
+        end
+    end
+
+    -- Safety fallback: never strip a quest down to 0 spots
+    if #kept == 0 then
+        return packedStr, nil, nil
+    end
+    return table.concat(kept, ";"), firstX, firstY
+end
+
+local function CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
     local copy = {}
     for k, v in pairs(goal) do
         copy[k] = v
@@ -226,13 +290,25 @@ local function CloneGoal(goal, includeElites)
     if includeElites and copy.optional then
         copy.optional = nil
     end
+    -- Level-aware spawn-spot filter (only on our cloned copy; zero Polestar core changes!)
+    if safeMobs and playerLvl and type(copy.spotsPacked) == "string" then
+        local newPacked, fx, fy = FilterSpotsByLevel(copy.spotsPacked, playerLvl, mode or "normal")
+        if newPacked and newPacked ~= copy.spotsPacked then
+            copy.spotsPacked = newPacked
+            copy.spots = nil -- ensure Polestar unpacks the filtered spotsPacked cleanly
+            if fx and fy then
+                copy.x = fx
+                copy.y = fy
+            end
+        end
+    end
     return copy
 end
 
--- Build live filtered steps according to active difficulty mode + elites toggle
+-- Build live filtered steps according to active difficulty mode + elites toggle + safeMobs toggle
 -- Always preserves active quests in the player's log, and drops orphaned non-quest goals
 -- when every quest in a step was filtered out.
-local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includeElites)
+local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includeElites, safeMobs)
     local filtered = {}
     for _, step in ipairs(allSteps) do
         local hadQuestGoals = false
@@ -242,13 +318,13 @@ local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includ
         for _, goal in ipairs(step.goals) do
             local qId = goal.quest and tonumber(goal.quest) or nil
             if not qId then
-                keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites)
+                keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
             else
                 hadQuestGoals = true
                 local ql = (goal.qlvl and tonumber(goal.qlvl)) or questLevels[qId]
                 if IsOnQuestSafe(qId) or IsQuestInMode(ql, playerLvl, mode) then
                     keptQuestGoals = keptQuestGoals + 1
-                    keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites)
+                    keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
                 end
             end
         end
@@ -662,7 +738,7 @@ local function TryBuildZonesFromPolestar()
     local initLvl = (UnitLevel and UnitLevel("player")) or 1
     if not initLvl or initLvl < 1 then initLvl = 1 end
     local initCfg = GetSettings()
-    local initSig = tostring(initLvl) .. ":" .. initCfg.mode .. ":" .. tostring(initCfg.elites)
+    local initSig = tostring(initLvl) .. ":" .. initCfg.mode .. ":" .. tostring(initCfg.elites) .. ":" .. tostring(initCfg.safeMobs)
 
     for _, key in ipairs(bucketOrder) do
         local b = buckets[key]
@@ -693,7 +769,7 @@ local function TryBuildZonesFromPolestar()
                 version  = 1,
                 names    = b.names,
                 written  = b.written,
-                steps    = BuildFilteredSteps(b.allSteps, b.questLevels, initLvl, initCfg.mode, initCfg.elites),
+                steps    = BuildFilteredSteps(b.allSteps, b.questLevels, initLvl, initCfg.mode, initCfg.elites, initCfg.safeMobs),
             }
 
             local ok = RegisterGuide(guideDef)
@@ -746,11 +822,11 @@ end
 local function RebuildSingleZone(meta, lvl, cfg)
     local replaceSteps = Polestar and Polestar.API and Polestar.API.ReplaceSteps
     if not replaceSteps or not meta then return end
-    local newSteps = BuildFilteredSteps(meta.allSteps, meta.questLevels, lvl, cfg.mode, cfg.elites)
+    local newSteps = BuildFilteredSteps(meta.allSteps, meta.questLevels, lvl, cfg.mode, cfg.elites, cfg.safeMobs)
     if newSteps and #newSteps > 0 then
         local ok = pcall(replaceSteps, meta.id, newSteps)
         if ok then
-            meta.lastBuiltSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites)
+            meta.lastBuiltSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites) .. ":" .. tostring(cfg.safeMobs)
         end
     end
 end
@@ -813,7 +889,7 @@ local function PumpRebuildQueue()
     local lvl = (UnitLevel and UnitLevel("player")) or 1
     if not lvl or lvl < 1 then lvl = 1 end
     local cfg = GetSettings()
-    local curSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites)
+    local curSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites) .. ":" .. tostring(cfg.safeMobs)
 
     local batch = 0
     while #pendingRebuildQueue > 0 and batch < 5 do
@@ -837,7 +913,7 @@ local function RefreshAllZones(rebuildSteps, forceRebuildAll)
     if not lvl or lvl < 1 then lvl = 1 end
     local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or nil
     local cfg = GetSettings()
-    local curSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites)
+    local curSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites) .. ":" .. tostring(cfg.safeMobs)
 
     local headersById = {}
     if Polestar and Polestar.Guides and Polestar.Guides.List then
@@ -893,7 +969,7 @@ local function OpenZoneGuideInPolestar(meta)
     local lvl = (UnitLevel and UnitLevel("player")) or 1
     if not lvl or lvl < 1 then lvl = 1 end
     local cfg = GetSettings()
-    local curSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites)
+    local curSig = tostring(lvl) .. ":" .. cfg.mode .. ":" .. tostring(cfg.elites) .. ":" .. tostring(cfg.safeMobs)
     if meta.lastBuiltSig ~= curSig then
         RebuildSingleZone(meta, lvl, cfg)
     end
@@ -1740,5 +1816,228 @@ SlashCmdList["MAGICMAGNATINSITE"] = function(msg)
             m.minLevel,
             m.maxLevel
         ))
+    end
+end
+
+-- =============================================================================
+-- World Map Pin Click-to-Focus (v1.5.1)
+-- Uses Polestar's official taint-free `Polestar.Pins.OnWorldClick` hook
+-- (zero Polestar core edits!). Left-clicking any Polestar quest pin or spawn
+-- zone on the World Map while running a Magic Magnat guide jumps the guide,
+-- route line, and 3D arrow straight to that quest and exact spawn zone!
+-- =============================================================================
+do
+    local function ResolvePinCoords(pin)
+        if not pin then return nil end
+        if pin.map and pin.x and pin.y then
+            return pin.map, pin.x, pin.y, pin.f
+        end
+        if pin.c and pin.wx and pin.wy and Polestar and Polestar.Compat and Polestar.Compat.WorldToMap then
+            local viewMap = WorldMapFrame and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID() or nil
+            if viewMap then
+                local ok, mx, my = pcall(Polestar.Compat.WorldToMap, pin.c, pin.wx, pin.wy, viewMap)
+                if ok and type(mx) == "number" and type(my) == "number" then
+                    return viewMap, mx, my, nil
+                end
+            end
+        end
+        return nil
+    end
+
+    local function ExtractPinQuests(pin)
+        local out = {}
+        if type(pin) ~= "table" or type(pin.refs) ~= "table" then return out end
+        local seen = {}
+        for i = 1, #pin.refs do
+            local ref = pin.refs[i]
+            local q, title
+            if type(ref) == "number" then
+                q = ref
+                if Polestar and Polestar.QuestDB and Polestar.QuestDB.GetQuestTitle then
+                    local ok, t = pcall(Polestar.QuestDB.GetQuestTitle, q)
+                    if ok and type(t) == "string" and t ~= "" then title = t end
+                end
+            elseif type(ref) == "table" then
+                q = ref.q or (ref.entry and ref.entry.q)
+                title = ref.title or (ref.entry and ref.entry.title)
+            end
+            if type(q) == "number" and not seen[q] then
+                seen[q] = true
+                out[#out + 1] = { q = q, title = title }
+            end
+        end
+        return out
+    end
+
+    local function AimExactSpot(pMap, pX, pY, pF, label)
+        if not (pMap and pX and pY and Polestar and Polestar.Nav) then return end
+        local Nav = Polestar.Nav
+        local target = Nav.GetTarget and Nav.GetTarget() or nil
+
+        -- If Polestar's active target has multiple spawn spots on this map, pick the closest one
+        if target and target.map == pMap and type(target.spots) == "table" and #target.spots > 0 and Nav.NextSpot then
+            local bestIdx, bestDistSq = nil, 999999
+            for i = 1, #target.spots do
+                local sp = target.spots[i]
+                if sp and type(sp.x) == "number" and type(sp.y) == "number" then
+                    local dx, dy = sp.x - pX, sp.y - pY
+                    local d2 = dx * dx + dy * dy
+                    if d2 < bestDistSq then
+                        bestDistSq = d2
+                        bestIdx = i
+                    end
+                end
+            end
+            if bestIdx and bestDistSq <= 16 then
+                pcall(Nav.NextSpot, bestIdx)
+                return
+            end
+        end
+
+        -- Otherwise, if the clicked spawn zone is noticeably away from the default waypoint,
+        -- set a direct temporary target right where the player clicked (auto-clears on arrival/step change)
+        local needOverride = true
+        if target and target.map == pMap and type(target.x) == "number" and type(target.y) == "number" then
+            local dx, dy = target.x - pX, target.y - pY
+            if (dx * dx + dy * dy) <= 9 then
+                needOverride = false
+            end
+        end
+        if needOverride and Nav.SetTarget then
+            pcall(Nav.SetTarget, pMap, pX, pY, label, pF)
+        end
+    end
+
+    local function HandleWorldMapPinClick(pin, layer, button)
+        if button ~= "LeftButton" then return false end
+        if IsShiftKeyDown() or IsAltKeyDown() or IsControlKeyDown() then return false end
+        if not (Polestar and Polestar.Engine and Polestar.Engine.GetGuide and Polestar.Engine.Goto) then return false end
+        -- Never interfere with Polestar's Free Mode
+        if Polestar.Free and Polestar.Free.IsOn and Polestar.Free.IsOn() then return false end
+
+        local guide = Polestar.Engine.GetGuide()
+        if type(guide) ~= "table" or type(guide.id) ~= "string" or guide.id:sub(1, 12) ~= "magicmagnat-" then
+            return false
+        end
+
+        -- 1. Upcoming numbered step pins (`nav.upcoming`)
+        if layer == "nav.upcoming" and type(pin) == "table" and type(pin.steps) == "table" and type(pin.steps[1]) == "number" then
+            local stepIdx = pin.steps[1]
+            pcall(Polestar.Engine.Goto, stepIdx)
+            local step = guide.steps and guide.steps[stepIdx]
+            local label = (step and step.title) or (isSpanish and ("Paso " .. stepIdx) or ("Step " .. stepIdx))
+            DEFAULT_CHAT_FRAME:AddMessage((isSpanish and "|cFFFFB020[Magic Magnat]|r Ruta cambiada a: |cFFFFFFFF" or "|cFFFFB020[Magic Magnat]|r Route focused on: |cFFFFFFFF") .. tostring(label) .. "|r")
+            return true
+        end
+
+        -- 2. Quest pins & objective areas (`quests.objectives`, `quests.turnin`, `quests.available`)
+        if layer ~= "quests.objectives" and layer ~= "quests.turnin" and layer ~= "quests.available" then
+            return false
+        end
+
+        local quests = ExtractPinQuests(pin)
+        if #quests == 0 then return false end
+
+        local pMap, pX, pY, pF = ResolvePinCoords(pin)
+        local questSet, titleByQ = {}, {}
+        for _, item in ipairs(quests) do
+            questSet[item.q] = true
+            if item.title then titleByQ[item.q] = item.title end
+        end
+
+        -- Find the best matching step + goal in the active Magic Magnat guide
+        local bestStep, bestGoal, bestScore, bestQ = nil, nil, -1, nil
+        local steps = type(guide.steps) == "table" and guide.steps or nil
+        if steps then
+            for si = 1, #steps do
+                local st = steps[si]
+                if type(st) == "table" and type(st.goals) == "table" then
+                    local stepOpen = true
+                    if Polestar.Engine.GetStepView then
+                        local ok, sv = pcall(Polestar.Engine.GetStepView, si, true)
+                        if ok and type(sv) == "table" and (sv.status == "done" or sv.status == "skipped" or sv.status == "na") then
+                            stepOpen = false
+                        end
+                    end
+                    for gi = 1, #st.goals do
+                        local g = st.goals[gi]
+                        if type(g) == "table" and g.quest and questSet[g.quest] then
+                            local score = 10
+                            if stepOpen then score = score + 50 end
+                            if layer == "quests.turnin" and g.t == "turnin" then
+                                score = score + 100
+                            elseif layer == "quests.available" and g.t == "accept" then
+                                score = score + 100
+                            elseif layer == "quests.objectives" and g.t ~= "accept" and g.t ~= "turnin" then
+                                score = score + 100
+                            end
+                            if pMap and pX and pY and g.map == pMap and type(g.x) == "number" and type(g.y) == "number" then
+                                local dx, dy = g.x - pX, g.y - pY
+                                if (dx * dx + dy * dy) <= 25 then
+                                    score = score + 20
+                                end
+                            end
+                            if score > bestScore then
+                                bestScore = score
+                                bestStep = si
+                                bestGoal = gi
+                                bestQ = g.quest
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        local displayTitle = (bestQ and titleByQ[bestQ])
+            or quests[1].title
+            or (pin.header and tostring(pin.header))
+            or (isSpanish and "Misión" or "Quest")
+
+        if bestStep then
+            pcall(Polestar.Engine.Goto, bestStep)
+            if bestGoal and Polestar.Engine.AimGoal then
+                pcall(Polestar.Engine.AimGoal, bestStep, bestGoal)
+            end
+            -- Point directly to the exact spawn zone clicked (when a quest has 2-3+ spawn zones!)
+            AimExactSpot(pMap, pX, pY, pF, displayTitle)
+            if isSpanish then
+                DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat]|r Ruta cambiada a: |cFFFFFFFF" .. tostring(displayTitle) .. "|r")
+            else
+                DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat]|r Route focused on: |cFFFFFFFF" .. tostring(displayTitle) .. "|r")
+            end
+            return true
+        end
+
+        -- Quest isn't in the active guide (e.g. off-route side quest or filtered level):
+        -- still guide the 3D arrow directly to the clicked pin!
+        if pMap and pX and pY and Polestar.Nav and Polestar.Nav.SetTarget then
+            pcall(Polestar.Nav.SetTarget, pMap, pX, pY, displayTitle, pF)
+            if isSpanish then
+                DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat]|r Flecha apuntando a: |cFFFFFFFF" .. tostring(displayTitle) .. "|r |cFF9AA4B2(fuera de la guía actual)|r")
+            else
+                DEFAULT_CHAT_FRAME:AddMessage("|cFFFFB020[Magic Magnat]|r Arrow aimed at: |cFFFFFFFF" .. tostring(displayTitle) .. "|r |cFF9AA4B2(outside active guide)|r")
+            end
+            return true
+        end
+
+        return false
+    end
+
+    -- Hook 1: Official Polestar world map pin click filter (taint-free)
+    if Polestar.Pins and Polestar.Pins.OnWorldClick then
+        Polestar.Pins.OnWorldClick(function(pin, layer, button)
+            return HandleWorldMapPinClick(pin, layer, button)
+        end)
+    end
+
+    -- Hook 2: Objective shaded area/hull clicks (when clicking inside a shaded mob region)
+    if hooksecurefunc and Polestar.QuestDB and type(Polestar.QuestDB.PinClick) == "function" then
+        hooksecurefunc(Polestar.QuestDB, "PinClick", function(pin, button, owner)
+            -- Only handle area/hull clicks here (owner == nil); icon clicks already went through OnWorldClick
+            if owner == nil and pin and pin.areaOnly then
+                HandleWorldMapPinClick(pin, "quests.objectives", button)
+            end
+        end)
     end
 end

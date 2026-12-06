@@ -4,6 +4,17 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.1] - 2026-12-06
+
+### Added
+- **World Map Click-to-Focus (Exact Spawn Zone Targeting):** Left-clicking any Polestar quest marker (`!`, `?`, objective icon, or shaded mob area) on the World Map (`M`) while running a Magic Magnat guide jumps your active guide, route line, and Polestar's 3D arrow straight to that quest — including smart multi-zone targeting when a quest has multiple spawn areas. Built 100% on Polestar's taint-free `Polestar.Pins.OnWorldClick` hook (zero core edits, zero interference with Free Mode).
+- **My-Level Mobs Only Filter (`My-level mobs` toggle in `/mg`):** Enabled by default (saved in `MagicMagnatDB.safeMobs`). Automatically filters out higher-level or unsafe alternative spawn zones on multi-spot quests so the arrow and *"While you're here"* always send you to mobs around your current level, and automatically unlocks higher-level spots as you level up.
+
+### Changed
+- **Map Radar Card Click Behavior:** Clicking a zone card row no longer opens the guide accidentally — only the dedicated `Open` button opens that zone's guide (rich hover tooltips remain active across the entire row).
+
+---
+
 ## [1.5.0] - 2026-12-03
 
 ### Changed
