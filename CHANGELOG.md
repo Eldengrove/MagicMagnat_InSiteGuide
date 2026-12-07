@@ -4,6 +4,16 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.4] - 2026-12-07
+
+### Added
+- **Pre-Farm Step Warnings (`[Pre-farm]` / `[Pre-farmeo]`):** Whenever a `collect` step asks you to loot quest items for a quest you haven't accepted yet (or whose turn-in happens in a later level block), Magic Magnat automatically annotates the step so you know to keep those items in your bags instead of wondering where the quest went.
+- **Smart End-of-Zone Summary (`Zone Completed` / `Mapa completado`):** Before you leave a finished zone, the final banner now automatically lists:
+  - Any **completed active quests** from that zone still ready to turn in (highlighted in green).
+  - Any **pre-farmed quest items** collected in that zone so you don't accidentally sell or destroy them (highlighted in gold).
+
+---
+
 ## [1.5.3] - 2026-12-07
 
 ### Added

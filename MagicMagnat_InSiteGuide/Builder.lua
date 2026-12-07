@@ -346,13 +346,107 @@ local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includ
         end
     end
 
+    -- Pass 2: Annotate pre-farm collect steps & build a smart End-of-Zone summary
+    local acceptedSeen = {}
+    local turnedInInFiltered = {}
+    local allZoneQuests = {}
+
+    for _, st in ipairs(filtered) do
+        for _, g in ipairs(st.goals) do
+            local qId = g.quest and tonumber(g.quest) or nil
+            if qId then
+                allZoneQuests[qId] = g.title or allZoneQuests[qId] or ("#" .. tostring(qId))
+                if g.t == "turnin" then
+                    turnedInInFiltered[qId] = true
+                end
+            end
+        end
+    end
+
+    local preFarmSeen = {}
+    local preFarmList = {}
+    local PREFARM_NOTE = isSpanish
+        and "|cFFFFD040[Pre-farmeo]|r Guarda estos objetos en tus bolsas: la misión se acepta/entrega más adelante."
+        or  "|cFFFFD040[Pre-farm]|r Keep these items in your bags — the quest is accepted/turned in later."
+
+    for _, st in ipairs(filtered) do
+        local stepHasPreFarm = false
+        for _, g in ipairs(st.goals) do
+            local qId = g.quest and tonumber(g.quest) or nil
+            if g.t == "accept" and qId then
+                acceptedSeen[qId] = true
+            elseif g.t == "collect" then
+                local isPreFarm = (not qId) or (not acceptedSeen[qId] and not IsOnQuestSafe(qId)) or (not turnedInInFiltered[qId])
+                if isPreFarm then
+                    stepHasPreFarm = true
+                    if type(g.note) == "string" and g.note ~= "" then
+                        if not g.note:find("Pre%-farm", 1) then
+                            g.note = g.note .. " — " .. PREFARM_NOTE
+                        end
+                    else
+                        g.note = PREFARM_NOTE
+                    end
+                    local label = (type(g.itemName) == "string" and g.itemName ~= "" and g.itemName)
+                        or (type(g.text) == "string" and g.text ~= "" and g.text)
+                        or (type(st.title) == "string" and st.title ~= "" and st.title)
+                    if label and not preFarmSeen[label] then
+                        preFarmSeen[label] = true
+                        if #preFarmList < 5 then
+                            preFarmList[#preFarmList + 1] = label
+                        end
+                    end
+                end
+            end
+        end
+        if stepHasPreFarm then
+            if type(st.note) == "string" and st.note ~= "" then
+                if not st.note:find("Pre%-farm", 1) then
+                    st.note = st.note .. "\n" .. PREFARM_NOTE
+                end
+            else
+                st.note = PREFARM_NOTE
+            end
+        end
+    end
+
+    -- Check for any completed active quests from this zone that haven't been turned in yet
+    local readyTurnIns = {}
+    for qId, qTitle in pairs(allZoneQuests) do
+        if IsOnQuestSafe(qId) then
+            local isComp = (C_QuestLog and C_QuestLog.IsComplete and C_QuestLog.IsComplete(qId))
+                or (IsQuestComplete and IsQuestComplete(qId))
+            if isComp and #readyTurnIns < 5 then
+                readyTurnIns[#readyTurnIns + 1] = qTitle
+            end
+        end
+    end
+
+    local endGoals = {
+        { t = "note", text = END_NOTE },
+    }
+    local endNoteFull = END_NOTE
+
+    if #readyTurnIns > 0 then
+        local readyLine = (isSpanish
+            and "|cFF44FF44Misiones completadas pendientes de entregar:|r "
+            or  "|cFF44FF44Completed quests still ready to turn in:|r ") .. table.concat(readyTurnIns, ", ")
+        endGoals[#endGoals + 1] = { t = "note", text = readyLine }
+        endNoteFull = readyLine .. "\n" .. endNoteFull
+    end
+
+    if #preFarmList > 0 then
+        local pfLine = (isSpanish
+            and "|cFFFFD040Objetos pre-farmeados (¡no los tires ni vendas!):|r "
+            or  "|cFFFFD040Pre-farmed quest items (keep in your bags!):|r ") .. table.concat(preFarmList, ", ")
+        endGoals[#endGoals + 1] = { t = "note", text = pfLine }
+        endNoteFull = pfLine .. "\n" .. endNoteFull
+    end
+
     -- Always append clean Zone-Completed finish banner (no cross-zone redirect!)
     filtered[#filtered + 1] = {
         title = END_TITLE,
-        note  = END_NOTE,
-        goals = {
-            { t = "note", text = END_NOTE },
-        },
+        note  = endNoteFull,
+        goals = endGoals,
     }
     return filtered
 end
