@@ -4,6 +4,16 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.2] - 2026-12-07
+
+### Added
+- **Native 3D Navigation (`3D Navigation` / `Navegacion 3D` toggle in `/mg`):**
+  - Enables Blizzard's built-in Retail 3D navigation (`showInGameNavigation 1`) and automatically keeps it synced to your active guide step — zero manual clicking or pin placement needed.
+  - Uses `C_SuperTrack.SetSuperTrackedQuestID` when the active step's quest has a native Blizzard 3D POI (elevation, caves, and moving targets), and automatically places a native `UserWaypoint` (`C_Map.SetUserWaypoint` + `C_SuperTrack.SetSuperTrackedUserWaypoint`) at Polestar's exact coordinates for accept/vendor/non-POI steps.
+  - Automatically hides Polestar's 2D arrow (`PolestarNavArrow`) while 3D Navigation is enabled, and restores it immediately when toggled back off (100% inside Magic Magnat, zero edits to Polestar).
+
+---
+
 ## [1.5.1] - 2026-12-06
 
 ### Added

@@ -296,7 +296,7 @@ closeBtn:SetScript("OnClick", function() frame:Hide() end)
 local optBox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 optBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -10)
 optBox:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -10, -10)
-optBox:SetHeight(124)
+optBox:SetHeight(156)
 ApplyBox(optBox, { 0.042, 0.064, 0.125, 0.96 }, { 0.24, 0.30, 0.44, 0.55 })
 
 local modeTitle = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -351,6 +351,11 @@ btnAbandonZone:SetActiveStyle(false, COL_GOLD)
 local btnSafeMobs = CreateLedToggle(optBox, 146, 24, isSpanish and "Mobs de mi nivel" or "My-level mobs")
 btnSafeMobs:SetPoint("LEFT", btnAbandonZone, "RIGHT", 5, 0)
 btnSafeMobs._accent = COL_GOLD
+
+-- Row 4: Native 3D Navigation Toggle (Blizzard showInGameNavigation + C_SuperTrack auto-sync)
+local btnNav3D = CreateLedToggle(optBox, 146, 24, isSpanish and "Navegacion 3D" or "3D Navigation")
+btnNav3D:SetPoint("TOPLEFT", btnOpenCur, "BOTTOMLEFT", 0, -8)
+btnNav3D._accent = COL_GOLD
 
 -- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill (Unified Polestar Gold/Blue)
 local currentTab = "radar" -- "radar" | "active"
@@ -739,6 +744,7 @@ local function RefreshUI()
     btnAutoHere:SetActiveStyle(cfg.autoAimHere, COL_GOLD)
     btnElites:SetActiveStyle(cfg.elites, COL_GOLD)
     btnSafeMobs:SetActiveStyle(cfg.safeMobs, COL_GOLD)
+    btnNav3D:SetActiveStyle(cfg.nav3D, COL_GOLD)
 
     -- Update Sort Mode pill (Unified Polestar Gold / Blue)
     if cfg.sameContFirst then
@@ -1023,6 +1029,25 @@ btnSafeMobs:HookScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 btnSafeMobs:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+btnNav3D:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.nav3D = not cfg.nav3D
+    if MM.ApplyNav3D then MM.ApplyNav3D(true) end
+    RefreshUI()
+end)
+
+btnNav3D:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFE8C258Navegacion 3D nativa (Blizzard)|r" or "|cFFE8C258Native 3D Navigation (Blizzard)|r")
+    GameTooltip:AddLine(isSpanish
+        and "Activa el pin 3D nativo de Blizzard (showInGameNavigation) y lo sincroniza automaticamente con el paso actual de la guia (mision activa o waypoint).\nTe guia con altura, cuevas y bichos en movimiento. Puedes ocultar la flecha de Polestar si quieres."
+        or  "Enables Blizzard's native 3D pin (showInGameNavigation) and auto-syncs it to your current guide step (active quest or waypoint).\nTracks elevation, caves, and moving mobs.", 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+end)
+btnNav3D:HookScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 
