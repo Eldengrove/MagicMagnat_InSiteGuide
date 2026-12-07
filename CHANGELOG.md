@@ -4,6 +4,16 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.5] - 2026-12-08
+
+### Added
+- **Pre-Farm Mob Identifier (Mouseover Tooltip + Optional Plater Highlight):**
+  - Automatically reads upcoming & *"While you're here"* `collect` pre-farm steps from Polestar and indexes every dropping mob by **exact numeric NPC ID** via `Polestar.QuestDB.GetItemDroppers` (read-only, zero Polestar edits).
+  - Works across **all client languages** (automatic Spanish/English UI text: `[Magic Magnat — Pre-farmeo]` / `[Magic Magnat — Pre-farm]`), even on new WoW Forever zones where Polestar displays English mob names on non-English clients.
+  - Displays item drop name, live bag+bank progress `(have/need)`, and drop chance `%` right in the mob's mouseover `GameTooltip`, and optionally highlights those pre-farm mobs in gold on Plater until the required count is reached.
+
+---
+
 ## [1.5.4] - 2026-12-07
 
 ### Added

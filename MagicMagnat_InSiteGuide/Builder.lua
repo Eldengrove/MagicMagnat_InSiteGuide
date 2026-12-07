@@ -1829,6 +1829,182 @@ nav3DFrame:SetScript("OnUpdate", function(_, dt)
     end
 end)
 
+-- =============================================================================
+-- Pre-Farm Mob Identifier (Tooltip + Optional Plater Highlight)
+-- Matches by numeric NPC ID via Polestar.QuestDB (read-only), so it works even
+-- when Polestar displays an English mob name on a Spanish/non-EN client!
+-- =============================================================================
+local preFarmNpcs = {} -- [npcID] = { itemName, have, need, chance }
+
+local function IsSecretVal(v)
+    return _G.issecretvalue and _G.issecretvalue(v) or false
+end
+
+local function GetNpcIdFromUnit(unit)
+    if not unit or not UnitExists(unit) or UnitIsPlayer(unit) then return nil end
+    local guid = UnitGUID(unit)
+    if not guid or IsSecretVal(guid) then return nil end
+    local uType, _, _, _, _, npcId = strsplit("-", guid)
+    if uType == "Creature" or uType == "Vehicle" then
+        return tonumber(npcId)
+    end
+    return nil
+end
+
+local function IndexPreFarmGoals(goals, QDB)
+    if type(goals) ~= "table" then return end
+    for _, g in ipairs(goals) do
+        if type(g) == "table" and g.t == "collect" then
+            local itemID = tonumber(g.item or g.id)
+            local have = (itemID and itemID > 0) and (
+                (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID, true))
+                or (GetItemCount and GetItemCount(itemID, true)) or 0
+            ) or 0
+            local need = tonumber(g.count or g.need or g.qty) or (tonumber(g.left) and (have + tonumber(g.left))) or 1
+            if itemID and itemID > 0 and have < need then
+                local itemName = (C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(itemID))
+                    or (GetItemInfo and GetItemInfo(itemID))
+                    or g.subject or g.itemName or g.text or ("Item #" .. tostring(itemID))
+                    local droppers = QDB and QDB.GetItemDroppers and select(2, pcall(QDB.GetItemDroppers, itemID))
+                    if type(droppers) == "table" then
+                        for _, d in ipairs(droppers) do
+                            local npcId = d and tonumber(d.id)
+                            if npcId and npcId > 0 and not preFarmNpcs[npcId] then
+                                preFarmNpcs[npcId] = {
+                                    itemName = itemName,
+                                    have     = have,
+                                    need     = need,
+                                    chance   = tonumber(d.chance),
+                                }
+                            end
+                        end
+                    end
+                    -- Also check explicit npc/mobs listed directly on the goal
+                    if g.npc then
+                        local nid = tonumber(g.npc)
+                        if nid and nid > 0 and not preFarmNpcs[nid] then
+                            preFarmNpcs[nid] = { itemName = itemName, have = have, need = need }
+                        end
+                    end
+                    if type(g.npcs) == "table" then
+                        for _, rawId in ipairs(g.npcs) do
+                            local nid = tonumber(rawId)
+                            if nid and nid > 0 and not preFarmNpcs[nid] then
+                                preFarmNpcs[nid] = { itemName = itemName, have = have, need = need }
+                            end
+                        end
+                    end
+            end
+        end
+    end
+end
+
+local function RebuildPreFarmNpcCache()
+    wipe(preFarmNpcs)
+    if not (Polestar and Polestar.Engine) then return end
+
+    local QDB = Polestar.QuestDB
+    if QDB and QDB.IsLoaded and not QDB.IsLoaded() and QDB.Load then
+        pcall(QDB.Load)
+    end
+
+    -- 1. Current step + next 3 upcoming steps in active guide
+    if Polestar.Engine.GetGuide and Polestar.Engine.GetStepIndex then
+        local okG, g = pcall(Polestar.Engine.GetGuide)
+        local okI, stepIdx = pcall(Polestar.Engine.GetStepIndex)
+        if okG and type(g) == "table" and okI and type(stepIdx) == "number" and type(g.steps) == "table" then
+            for idx = stepIdx, math.min(#g.steps, stepIdx + 3) do
+                if g.steps[idx] and g.steps[idx].goals then
+                    IndexPreFarmGoals(g.steps[idx].goals, QDB)
+                end
+            end
+        end
+    end
+
+    -- 2. Active "While you're here" emerging steps
+    if Polestar.Engine.GetWhileHereList then
+        local okW, list = pcall(Polestar.Engine.GetWhileHereList)
+        if okW and type(list) == "table" then
+            for _, wh in ipairs(list) do
+                if type(wh) == "table" then
+                    if type(wh.step) == "table" and wh.step.goals then
+                        IndexPreFarmGoals(wh.step.goals, QDB)
+                    elseif type(wh.goal) == "table" then
+                        IndexPreFarmGoals({ wh.goal }, QDB)
+                    elseif wh.t then
+                        IndexPreFarmGoals({ wh }, QDB)
+                    end
+                end
+            end
+        end
+    elseif Polestar.Engine.GetWhileHere then
+        local okW, wh = pcall(Polestar.Engine.GetWhileHere)
+        if okW and type(wh) == "table" then
+            if type(wh.step) == "table" and wh.step.goals then
+                IndexPreFarmGoals(wh.step.goals, QDB)
+            elseif type(wh.goal) == "table" then
+                IndexPreFarmGoals({ wh.goal }, QDB)
+            elseif wh.t then
+                IndexPreFarmGoals({ wh }, QDB)
+            end
+        end
+    end
+end
+
+-- Add golden Pre-Farm drop info to mouseover GameTooltip
+local function AppendPreFarmTooltip(tooltip)
+    if not tooltip or tooltip ~= GameTooltip then return end
+    local _, unit = tooltip:GetUnit()
+    if not unit and UnitExists("mouseover") then unit = "mouseover" end
+    local npcId = GetNpcIdFromUnit(unit)
+    if not npcId then return end
+
+    local info = preFarmNpcs[npcId]
+    if not info then return end
+
+    tooltip:AddLine(" ")
+    tooltip:AddLine(isSpanish
+        and "|cFFFFD040[Magic Magnat — Pre-farmeo]|r"
+        or  "|cFFFFD040[Magic Magnat — Pre-farm]|r")
+    local chanceStr = (info.chance and info.chance > 0 and info.chance < 100)
+        and string.format("  |cFFC5A059(%.0f%%)|r", info.chance) or ""
+    local line = string.format(
+        isSpanish and "  Dropea: %s (%d/%d)%s" or "  Drops: %s (%d/%d)%s",
+        tostring(info.itemName), info.have or 0, info.need or 1, chanceStr
+    )
+    tooltip:AddLine(line, 0.95, 0.91, 0.82)
+end
+
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, AppendPreFarmTooltip)
+elseif GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnTooltipSetUnit", AppendPreFarmTooltip)
+end
+
+-- Optional Plater nameplate highlight for Pre-Farm mobs (safe, no-op if Plater isn't installed)
+local function TintPreFarmPlaterPlate(unit)
+    if not (_G.Plater and Plater.SetNameplateColor) then return end
+    local npcId = GetNpcIdFromUnit(unit)
+    if not (npcId and preFarmNpcs[npcId]) then return end
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+    if plate and plate.unitFrame then
+        pcall(Plater.SetNameplateColor, plate.unitFrame, { 0.93, 0.76, 0.30, 1 })
+    end
+end
+
+local preFarmEvents = CreateFrame("Frame")
+preFarmEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
+preFarmEvents:RegisterEvent("BAG_UPDATE_DELAYED")
+preFarmEvents:RegisterEvent("QUEST_LOG_UPDATE")
+preFarmEvents:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+preFarmEvents:SetScript("OnEvent", function(_, event, unit)
+    if event == "NAME_PLATE_UNIT_ADDED" then
+        C_Timer.After(0.05, function() TintPreFarmPlaterPlate(unit) end)
+    else
+        C_Timer.After(0.2, RebuildPreFarmNpcCache)
+    end
+end)
+
 -- Expose clean internal API to UI.lua
 MM.isSpanish = isSpanish
 MM.GetSettings = GetSettings
