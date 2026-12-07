@@ -4,6 +4,19 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.3] - 2026-12-07
+
+### Added
+- **Independent `Hide arrow` (`Ocultar flecha`) Toggle in `/mg`:** Decoupled Polestar's arrow visibility from `3D Navigation` so you can freely choose between Polestar's arrow only, Blizzard's 3D pin only, or **both together**.
+
+### Fixed
+- **3D Navigation Pin Visibility & Flicker Fix (`WoW Forever 16001`):**
+  - Switched CVar activation to `C_CVar.SetCVar` + `ConsoleExec` for full compatibility with `16001`.
+  - Syncs directly via Blizzard's native `UserWaypoint` (`C_Map.SetUserWaypoint` + `C_SuperTrack.SetSuperTrackedUserWaypoint`), preventing Classic quest POI overrides from clearing the 3D diamond after half a second.
+  - Added a taint-free `SuperTrackedFrame` alpha guard (`UpdateAlpha` / `SetAlpha`) so the 3D diamond stays rock-solid at full opacity without fading out or flickering while moving.
+
+---
+
 ## [1.5.2] - 2026-12-07
 
 ### Added

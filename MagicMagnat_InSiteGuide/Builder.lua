@@ -44,6 +44,9 @@ local function GetSettings()
     if type(MagicMagnatDB.nav3D) ~= "boolean" then
         MagicMagnatDB.nav3D = false
     end
+    if type(MagicMagnatDB.hidePolestarArrow) ~= "boolean" then
+        MagicMagnatDB.hidePolestarArrow = false
+    end
     return MagicMagnatDB
 end
 
@@ -1578,7 +1581,7 @@ local function SetPolestarArrowHidden(hide)
     if not arrow._mmNav3DHooked then
         arrow._mmNav3DHooked = true
         arrow:HookScript("OnShow", function(self)
-            if MagicMagnatDB and MagicMagnatDB.nav3D then
+            if MagicMagnatDB and MagicMagnatDB.hidePolestarArrow then
                 self:Hide()
                 self:SetAlpha(0)
             end
@@ -1593,76 +1596,93 @@ local function SetPolestarArrowHidden(hide)
     end
 end
 
-local function SyncNav3D(force)
+local function ApplyHideArrow()
     local cfg = GetSettings()
-    if not cfg.nav3D then return end
-    SetPolestarArrowHidden(true)
-    if not (Polestar and Polestar.Engine) then return end
+    SetPolestarArrowHidden(cfg.hidePolestarArrow and true or false)
+end
 
-    -- 1. Check if current step has an active quest with a native Blizzard 3D waypoint
-    local activeQuestId = nil
-    if Polestar.Engine.GetGuide and Polestar.Engine.GetStepIndex then
-        local okG, g = pcall(Polestar.Engine.GetGuide)
-        local okI, stepIdx = pcall(Polestar.Engine.GetStepIndex)
-        if okG and type(g) == "table" and okI and type(stepIdx) == "number" and g.steps and g.steps[stepIdx] then
-            local step = g.steps[stepIdx]
-            for _, goal in ipairs(step.goals or {}) do
-                local qId = tonumber(goal.quest)
-                if qId and qId > 0 and goal.t ~= "accept" and IsOnQuestSafe(qId) then
-                    activeQuestId = qId
-                    break
-                end
+local function EnsureSuperTrackAlphaHook()
+    local st = _G.SuperTrackedFrame
+    if not st or st._mmAlphaHooked then return end
+    st._mmAlphaHooked = true
+    local function KeepSolidAlpha(self)
+        if self._mmSettingAlpha then return end
+        if MagicMagnatDB and MagicMagnatDB.nav3D then
+            local hasPos = C_Navigation and C_Navigation.HasValidScreenPosition and C_Navigation.HasValidScreenPosition()
+            local tracking = C_SuperTrack and C_SuperTrack.IsSuperTrackingAnything and C_SuperTrack.IsSuperTrackingAnything()
+            if hasPos and tracking and self:GetAlpha() < 0.99 then
+                self._mmSettingAlpha = true
+                self:SetAlpha(1)
+                self._mmSettingAlpha = false
             end
         end
     end
+    if st.UpdateAlpha then
+        hooksecurefunc(st, "UpdateAlpha", KeepSolidAlpha)
+    end
+    hooksecurefunc(st, "SetAlpha", KeepSolidAlpha)
+end
 
-    local hasNativeQuestPOI = false
-    if activeQuestId and C_QuestLog and C_QuestLog.GetNextWaypoint then
-        local okP, qMap, qX, qY = pcall(C_QuestLog.GetNextWaypoint, activeQuestId)
-        if okP and qMap and qX and qY then
-            hasNativeQuestPOI = true
+local function SetInGameNavCVar(enabled)
+    local val = enabled and "1" or "0"
+    if C_CVar and C_CVar.SetCVar then
+        pcall(C_CVar.SetCVar, "showInGameNavigation", val)
+    elseif SetCVar then
+        pcall(SetCVar, "showInGameNavigation", val)
+    end
+    if ConsoleExec then
+        pcall(ConsoleExec, "showInGameNavigation " .. val)
+    end
+    EnsureSuperTrackAlphaHook()
+    if _G.SuperTrackedFrame then
+        if enabled then
+            _G.SuperTrackedFrame:SetAlpha(1)
+        elseif _G.SuperTrackedFrame.UpdateAlpha then
+            pcall(_G.SuperTrackedFrame.UpdateAlpha, _G.SuperTrackedFrame)
         end
     end
+end
 
-    if activeQuestId and hasNativeQuestPOI and C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-        local sig = "Q:" .. tostring(activeQuestId)
-        if force or sig ~= lastNav3DSig then
-            lastNav3DSig = sig
-            ClearAutoWaypoint()
-            pcall(C_SuperTrack.SetSuperTrackedQuestID, activeQuestId)
-        end
-        return
-    end
+local function SyncNav3D(force)
+    local cfg = GetSettings()
+    if not cfg.nav3D then return end
+    if not (Polestar and Polestar.Engine) then return end
 
-    -- 2. Place native Blizzard 3D UserWaypoint at Polestar's exact current step coordinates
+    -- Always use Blizzard's native 3D UserWaypoint at Polestar's exact active step coordinates.
+    -- (In WoW Forever 16001, SetSuperTrackedQuestID clears UserWaypoint and often drops the 3D pin
+    --  on Classic quests, whereas UserWaypoint + SetSuperTrackedUserWaypoint(true) stays locked in 3D!)
     local wp = nil
     if Polestar.Engine.GetWaypoint then
         local okW, resW = pcall(Polestar.Engine.GetWaypoint)
         if okW and type(resW) == "table" then wp = resW end
     end
-    if wp then
-        local mapID = tonumber(wp.map)
-        local x = tonumber(wp.x)
-        local y = tonumber(wp.y)
-        if mapID and mapID > 0 and x and y then
-            if x > 1 or y > 1 then
-                x = x / 100
-                y = y / 100
-            end
-            x = math.max(0.001, math.min(0.999, x))
-            y = math.max(0.001, math.min(0.999, y))
-            local sig = string.format("W:%d:%.3f:%.3f", mapID, x, y)
-            if force or sig ~= lastNav3DSig then
-                if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
-                    local canSet = (not C_Map.CanSetUserWaypointOnMap) or C_Map.CanSetUserWaypointOnMap(mapID)
-                    if canSet then
-                        lastNav3DSig = sig
-                        local pt = UiMapPoint.CreateFromCoordinates(mapID, x, y)
-                        pcall(C_Map.SetUserWaypoint, pt)
-                        if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
-                            pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
-                        end
-                    end
+    if not wp then return end
+
+    local mapID = tonumber(wp.map)
+    local x = tonumber(wp.x)
+    local y = tonumber(wp.y)
+    if not (mapID and mapID > 0 and x and y) then return end
+
+    if x > 1 or y > 1 then
+        x = x / 100
+        y = y / 100
+    end
+    x = math.max(0.001, math.min(0.999, x))
+    y = math.max(0.001, math.min(0.999, y))
+
+    local sig = string.format("W:%d:%.3f:%.3f", mapID, x, y)
+    local alreadyTrackingWp = C_SuperTrack and C_SuperTrack.IsSuperTrackingUserWaypoint and C_SuperTrack.IsSuperTrackingUserWaypoint()
+    local hasWp = C_Map and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()
+
+    if force or sig ~= lastNav3DSig or not alreadyTrackingWp or not hasWp then
+        if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+            local canSet = (not C_Map.CanSetUserWaypointOnMap) or C_Map.CanSetUserWaypointOnMap(mapID)
+            if canSet then
+                lastNav3DSig = sig
+                local pt = UiMapPoint.CreateFromCoordinates(mapID, x, y)
+                pcall(C_Map.SetUserWaypoint, pt)
+                if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                    pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
                 end
             end
         end
@@ -1671,17 +1691,13 @@ end
 
 local function ApplyNav3D()
     local cfg = GetSettings()
-    if SetCVar then
-        pcall(SetCVar, "showInGameNavigation", cfg.nav3D and "1" or "0")
-    end
+    SetInGameNavCVar(cfg.nav3D)
     if cfg.nav3D then
         lastNav3DSig = nil
-        SetPolestarArrowHidden(true)
         SyncNav3D(true)
     else
         lastNav3DSig = nil
         ClearAutoWaypoint()
-        SetPolestarArrowHidden(false)
     end
 end
 
@@ -1693,12 +1709,18 @@ nav3DFrame:RegisterEvent("QUEST_TURNED_IN")
 nav3DFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 nav3DFrame:SetScript("OnEvent", function(_, event)
     local cfg = GetSettings()
-    if not cfg.nav3D then return end
     if event == "PLAYER_ENTERING_WORLD" then
-        if SetCVar then pcall(SetCVar, "showInGameNavigation", "1") end
-        C_Timer.After(1.5, function() SyncNav3D(true) end)
-    else
-        C_Timer.After(0.25, function() SyncNav3D(false) end)
+        C_Timer.After(1.5, function()
+            ApplyHideArrow()
+            if cfg.nav3D then
+                SetInGameNavCVar(true)
+                SyncNav3D(true)
+            end
+        end)
+    elseif cfg.nav3D then
+        C_Timer.After(0.25, function()
+            SyncNav3D(false)
+        end)
     end
 end)
 
@@ -1717,6 +1739,7 @@ end)
 MM.isSpanish = isSpanish
 MM.GetSettings = GetSettings
 MM.ApplyNav3D = ApplyNav3D
+MM.ApplyHideArrow = ApplyHideArrow
 MM.SyncNav3D = SyncNav3D
 MM.GetContinentKey = GetContinentKey
 MM.FormatContinentTag = FormatContinentTag
@@ -1776,6 +1799,22 @@ SlashCmdList["MAGICMAGNATINSITE"] = function(msg)
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg elites|r - Toggle optional elite/group quests [" .. (cfg.elites and "|cFF44FF44ON|r" or "|cFFFF6666OFF|r") .. "]")
             DEFAULT_CHAT_FRAME:AddMessage("  |cFF46DCC8/mg debug|r - Detailed quest breakdown for your current zone")
         end
+        return
+    end
+
+    -- `/mg navdebug`
+    if cmd == "navdebug" then
+        local cvarVal = (C_CVar and C_CVar.GetCVar and C_CVar.GetCVar("showInGameNavigation")) or (GetCVar and GetCVar("showInGameNavigation")) or "nil"
+        local hasWp = C_Map and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() or false
+        local trackAny = C_SuperTrack and C_SuperTrack.IsSuperTrackingAnything and C_SuperTrack.IsSuperTrackingAnything() or false
+        local trackQ = C_SuperTrack and C_SuperTrack.IsSuperTrackingQuest and C_SuperTrack.IsSuperTrackingQuest() or false
+        local trackWp = C_SuperTrack and C_SuperTrack.IsSuperTrackingUserWaypoint and C_SuperTrack.IsSuperTrackingUserWaypoint() or false
+        local stShown = _G.SuperTrackedFrame and _G.SuperTrackedFrame:IsShown() or false
+        local navValid = C_Navigation and C_Navigation.HasValidScreenPosition and C_Navigation.HasValidScreenPosition() or false
+        DEFAULT_CHAT_FRAME:AddMessage(string.format(
+            "|cFFFFB020[Nav3D Debug]|r cvar=%s hasWp=%s any=%s quest=%s wp=%s stFrame=%s validPos=%s sig=%s",
+            tostring(cvarVal), tostring(hasWp), tostring(trackAny), tostring(trackQ), tostring(trackWp), tostring(stShown), tostring(navValid), tostring(lastNav3DSig)
+        ))
         return
     end
 

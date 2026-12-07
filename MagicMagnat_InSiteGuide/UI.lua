@@ -352,10 +352,14 @@ local btnSafeMobs = CreateLedToggle(optBox, 146, 24, isSpanish and "Mobs de mi n
 btnSafeMobs:SetPoint("LEFT", btnAbandonZone, "RIGHT", 5, 0)
 btnSafeMobs._accent = COL_GOLD
 
--- Row 4: Native 3D Navigation Toggle (Blizzard showInGameNavigation + C_SuperTrack auto-sync)
+-- Row 4: Native 3D Navigation + Optional Hide Polestar Arrow
 local btnNav3D = CreateLedToggle(optBox, 146, 24, isSpanish and "Navegacion 3D" or "3D Navigation")
 btnNav3D:SetPoint("TOPLEFT", btnOpenCur, "BOTTOMLEFT", 0, -8)
 btnNav3D._accent = COL_GOLD
+
+local btnHideArrow = CreateLedToggle(optBox, 146, 24, isSpanish and "Ocultar flecha" or "Hide arrow")
+btnHideArrow:SetPoint("LEFT", btnNav3D, "RIGHT", 5, 0)
+btnHideArrow._accent = COL_GOLD
 
 -- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill (Unified Polestar Gold/Blue)
 local currentTab = "radar" -- "radar" | "active"
@@ -745,6 +749,7 @@ local function RefreshUI()
     btnElites:SetActiveStyle(cfg.elites, COL_GOLD)
     btnSafeMobs:SetActiveStyle(cfg.safeMobs, COL_GOLD)
     btnNav3D:SetActiveStyle(cfg.nav3D, COL_GOLD)
+    btnHideArrow:SetActiveStyle(cfg.hidePolestarArrow, COL_GOLD)
 
     -- Update Sort Mode pill (Unified Polestar Gold / Blue)
     if cfg.sameContFirst then
@@ -1048,6 +1053,25 @@ btnNav3D:HookScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 btnNav3D:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+btnHideArrow:SetScript("OnClick", function()
+    local cfg = MM.GetSettings()
+    cfg.hidePolestarArrow = not cfg.hidePolestarArrow
+    if MM.ApplyHideArrow then MM.ApplyHideArrow() end
+    RefreshUI()
+end)
+
+btnHideArrow:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFE8C258Ocultar flecha de Polestar|r" or "|cFFE8C258Hide Polestar Arrow|r")
+    GameTooltip:AddLine(isSpanish
+        and "Oculta o vuelve a mostrar la flecha de Polestar de forma independiente, para usar solo el rombo 3D de Blizzard o ambos a la vez."
+        or  "Independently hides or restores Polestar's arrow so you can use only Blizzard's 3D pin or both together.", 0.85, 0.85, 0.85, true)
+    GameTooltip:Show()
+end)
+btnHideArrow:HookScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 
