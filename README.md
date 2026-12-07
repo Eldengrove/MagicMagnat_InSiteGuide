@@ -3,7 +3,7 @@
 **Situational Zone-by-Zone Leveling Pack & Live Map Radar UI for Polestar**
 *WoW Forever — Alliance & Horde, Levels 1–60 | 100% Standalone | Zero Polestar Core Modifications*
 
-![Magic Magnat In-Site Guide Hero Showcase](images/MagicMagnat_Promo_Hero.png)
+![Magic Magnat In-Site Guide Hero Showcase](images/Promo_1_Hero_Overview.png)
 
 ---
 
@@ -36,13 +36,19 @@ Use **Magic Magnat** when you want to pick a zone and play through it seamlessly
 
 ---
 
-## Live Map Radar & 1-Click Difficulty Modes
+## Live Map Radar & Active Quests
 
-![Live Map Radar and 1-Click Difficulty Modes](images/MagicMagnat_Promo_Radar.png)
+![Live Map Radar and Active Quests](images/Promo_2_MapRadar_ActiveHere.png)
+
+## Native 3D Navigation & Cosmic Control Deck
+
+![Native 3D Navigation and Smart Controls](images/Promo_3_Native_3D_Navigation.png)
+
+![The Cosmic Control Deck](images/Promo_4_Cosmic_Control_Deck.png)
 
 ---
 
-## Features in Detail (v1.5.1) — [Full Changelog](CHANGELOG.md)
+## Features in Detail (v1.5.4) — [Full Changelog](CHANGELOG.md)
 
 ### 1. One Unified Guide Per Map (Alliance & Horde, 1–60)
 All multi-zone leveling fragments are cleanly merged into **one self-contained guide per map**. Cross-border objectives on the same continent (for example, quests accepted in Hillsbrad Foothills whose mobs live just across the border in Alterac Mountains) automatically stay together in the quest's home zone so chains never break or ask you to turn in before killing.
@@ -66,6 +72,7 @@ Click the draggable **Minimap Button** (or type `/mg` / `/magnat`) to open a Pol
 - **1-Click Launch:** Click the `Open` button on any zone card to open that zone's guide directly in Polestar (hovering anywhere on the row displays real zone completion %, active quest alerts, and hidden quest breakdowns).
 - **World Map Click-to-Focus (`M`):** Left-click any Polestar quest marker (`!`, `?`, objective icon, or shaded mob area) on the World Map while running a Magic Magnat guide to instantly jump your guide, route line, and 3D arrow straight to that quest — including smart multi-zone targeting when a quest has multiple spawn zones.
 - **My-Level Mobs Only Filter (`My-level mobs`):** Enabled by default; filters out higher-level or unsafe alternative spawn zones on multi-spot quests so Polestar's arrow and *"While you're here"* always send you to mobs around your current level.
+- **Native 3D Navigation (`3D Navigation`) & Independent `Hide arrow` Toggle:** Automatically syncs Blizzard's native 3D diamond pin (`showInGameNavigation`) to your current guide step (handling elevation, caves, and landmarks without manual pin placement), while letting you independently keep or hide Polestar's arrow (`Hide arrow`) with zero edits to Polestar.
 
 ### 6. 1-Click Difficulty Modes & Optional Elites Toggle
 All preferences are saved automatically in `MagicMagnatDB` and update both the Map Radar and your active guides live:
@@ -77,6 +84,7 @@ All preferences are saved automatically in `MagicMagnatDB` and update both the M
 ### 7. Smart Automation & Quality of Life
 - **Auto-Open on Zone Entry (`Auto-open`):** Optionally open a zone's Magic Magnat guide automatically the moment you ride or fly into a new map. When OFF, it simply prints a clean one-line notice in chat showing how many quests are available there.
 - **Auto-Aim "While you're here" (`Here arrow`):** Enabled by default. Whenever Polestar's *"While you're here..."* popup triggers for a nearby pickup, turn-in, or objective, Magic Magnat automatically aims Polestar's 3D arrow toward it (`Polestar.Engine.AimWhileHere`), and Polestar hands the arrow right back to your main step once completed.
+- **Pre-Farm Warnings & Smart End-of-Zone Summary:** Annotates pre-farm `collect` steps so you know to keep early quest drops in your bags, and displays a smart summary on the **Zone Completed** banner listing any completed active quests ready to turn in and any pre-farmed items from that zone.
 - **Zone Completed Recommender:** When you turn in the last available quest in your current map, Magic Magnat celebrates and suggests the **Top 3 next maps on your same continent**.
 - **Abandon Current Zone Quests:** A one-click cleanup button (protected by a confirmation dialog) that abandons only the active quests belonging to your current map if you decide to move on to another zone.
 - **Automatic Client Language:** All zone names are resolved directly from WoW's native `C_Map.GetMapInfo` API (working automatically in English, Spanish, German, French, etc.), and the interface automatically adapts to English or Spanish.
