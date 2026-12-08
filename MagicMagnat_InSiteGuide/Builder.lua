@@ -2034,13 +2034,23 @@ end)
 local preFarmNpcs = {} -- [npcID] = { itemName, have, need, chance }
 
 local function IsSecretVal(v)
-    return _G.issecretvalue and _G.issecretvalue(v) or false
+    if _G.issecretvalue and _G.issecretvalue(v) then return true end
+    if _G.canaccessvalue and not _G.canaccessvalue(v) then return true end
+    return false
+end
+
+local function IsInProtectedInstance()
+    return IsInInstance and select(1, IsInInstance()) or false
 end
 
 local function GetNpcIdFromUnit(unit)
-    if not unit or not UnitExists(unit) or UnitIsPlayer(unit) then return nil end
-    local guid = UnitGUID(unit)
-    if not guid or IsSecretVal(guid) then return nil end
+    if not unit or IsSecretVal(unit) or type(unit) ~= "string" then return nil end
+    local okE, exists = pcall(UnitExists, unit)
+    if not okE or not exists or IsSecretVal(exists) then return nil end
+    local okP, isPlayer = pcall(UnitIsPlayer, unit)
+    if not okP or IsSecretVal(isPlayer) or isPlayer then return nil end
+    local okG, guid = pcall(UnitGUID, unit)
+    if not okG or not guid or IsSecretVal(guid) or type(guid) ~= "string" then return nil end
     local uType, _, _, _, _, npcId = strsplit("-", guid)
     if uType == "Creature" or uType == "Vehicle" then
         return tonumber(npcId)
@@ -2151,8 +2161,15 @@ end
 -- Add golden Pre-Farm drop info to mouseover GameTooltip
 local function AppendPreFarmTooltip(tooltip)
     if not tooltip or tooltip ~= GameTooltip then return end
-    local _, unit = tooltip:GetUnit()
-    if not unit and UnitExists("mouseover") then unit = "mouseover" end
+    if not next(preFarmNpcs) or IsInProtectedInstance() then return end
+    local okU, _, unit = pcall(tooltip.GetUnit, tooltip)
+    if not okU or IsSecretVal(unit) then unit = nil end
+    if not unit then
+        local okM, hasMouseover = pcall(UnitExists, "mouseover")
+        if okM and hasMouseover and not IsSecretVal(hasMouseover) then
+            unit = "mouseover"
+        end
+    end
     local npcId = GetNpcIdFromUnit(unit)
     if not npcId then return end
 
@@ -2181,6 +2198,7 @@ end
 -- Optional Plater nameplate highlight for Pre-Farm mobs (safe, no-op if Plater isn't installed)
 local function TintPreFarmPlaterPlate(unit)
     if not (_G.Plater and Plater.SetNameplateColor) then return end
+    if not next(preFarmNpcs) or IsInProtectedInstance() then return end
     local npcId = GetNpcIdFromUnit(unit)
     if not (npcId and preFarmNpcs[npcId]) then return end
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)

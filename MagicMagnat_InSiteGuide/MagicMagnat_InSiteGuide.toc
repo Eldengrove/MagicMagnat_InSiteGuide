@@ -2,7 +2,7 @@
 ## Title: |cFFFFB020Magic Magnat|r |cFFE8E8E8In-Site Guide|r
 ## Notes: Situational zone-by-zone leveling guide pack for Polestar (Alliance & Horde). Reads live from Polestar_Guides, Green & Yellow quests only, zero cross-zone travel, live quest counter (/mg), automatic client language.
 ## Author: Magic Magnat
-## Version: 1.5.9
+## Version: 1.5.10
 ## Category: Polestar
 ## Group: Polestar
 ## Dependencies: Polestar, Polestar_Guides

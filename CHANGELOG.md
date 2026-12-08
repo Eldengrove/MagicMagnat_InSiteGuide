@@ -4,6 +4,15 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.10] - 2026-12-08
+
+### Fixed
+- **Dungeon & Instance Tooltip Errors (Hotfix):**
+  - Fixed an issue where hovering over mobs or party members inside dungeons and instances (such as Scarlet Monastery) could trigger repeated errors.
+  - Outdoor pre-farm mob tooltips and nameplate highlights now automatically pause while inside dungeons, raids, and instances for smooth, error-free group play.
+
+---
+
 ## [1.5.9] - 2026-12-08
 
 ### Improved
