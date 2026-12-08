@@ -2099,14 +2099,19 @@ end
 local function IndexPreFarmGoals(goals, QDB)
     if type(goals) ~= "table" then return end
     for _, g in ipairs(goals) do
-        if type(g) == "table" and g.t == "collect" then
+        -- Only index true pre-farm collect steps (no quest required yet);
+        -- quest-locked drops (g.quest ~= nil) cannot drop until the quest is accepted.
+        if type(g) == "table" and g.t == "collect" and not g.quest then
             local itemID = tonumber(g.item or g.id)
-            local have = (itemID and itemID > 0) and (
+            local classID = itemID and ((C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(itemID)))
+                or (GetItemInfoInstant and select(6, GetItemInfoInstant(itemID))))
+            if itemID and itemID > 0 and classID ~= 12 then
+            local have = (
                 (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID, true))
                 or (GetItemCount and GetItemCount(itemID, true)) or 0
             ) or 0
             local need = tonumber(g.count or g.need or g.qty) or (tonumber(g.left) and (have + tonumber(g.left))) or 1
-            if itemID and itemID > 0 and have < need then
+            if have < need then
                 local itemName = (C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(itemID))
                     or (GetItemInfo and GetItemInfo(itemID))
                     or g.subject or g.itemName or g.text or ("Item #" .. tostring(itemID))
@@ -2139,6 +2144,7 @@ local function IndexPreFarmGoals(goals, QDB)
                             end
                         end
                     end
+                end
             end
         end
     end

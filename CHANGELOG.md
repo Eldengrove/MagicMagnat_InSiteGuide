@@ -4,6 +4,15 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.12] - 2026-12-08
+
+### Fixed
+- **Pre-Farm Mob Identifier Accuracy:**
+  - Fixed an issue where mobs could display a `[Magic Magnat — Pre-farm]` tooltip for quest-locked items belonging to upcoming quests you have not accepted yet (which cannot drop before accepting the quest).
+  - The Pre-Farm Mob Identifier now strictly highlights only true pre-farmable drops that can actually be looted before accepting their quest.
+
+---
+
 ## [1.5.11] - 2026-12-08
 
 ### Fixed
