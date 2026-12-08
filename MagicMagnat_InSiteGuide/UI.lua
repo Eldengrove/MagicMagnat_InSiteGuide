@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.8  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.9  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -336,30 +336,41 @@ actDiv:SetPoint("TOPRIGHT", btnElites, "BOTTOMRIGHT", 0, -6)
 actDiv:SetHeight(1)
 actDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
 
--- Row 3: Uniform Medium-Width Actions (Polestar Gold primary + Polestar Blue secondary)
+-- Row 3: Primary Action + 3D Navigation Toggles
 local btnOpenCur = CreatePillButton(optBox, 146, 24, isSpanish and "Abrir guia actual" or "Open current guide")
 btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -12)
 btnOpenCur._accent = COL_GOLD
 btnOpenCur:SetActiveStyle(true, COL_GOLD)
 
-local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
-local btnAbandonZone = CreatePillButton(optBox, 146, 24, isSpanish and "Abandonar zona" or "Abandon zone")
-btnAbandonZone:SetPoint("LEFT", btnOpenCur, "RIGHT", 5, 0)
-btnAbandonZone._accent = COL_GOLD
-btnAbandonZone:SetActiveStyle(false, COL_GOLD)
-
-local btnSafeMobs = CreateLedToggle(optBox, 146, 24, isSpanish and "Mobs de mi nivel" or "My-level mobs")
-btnSafeMobs:SetPoint("LEFT", btnAbandonZone, "RIGHT", 5, 0)
-btnSafeMobs._accent = COL_GOLD
-
--- Row 4: Native 3D Navigation + Optional Hide Polestar Arrow
 local btnNav3D = CreateLedToggle(optBox, 146, 24, isSpanish and "Navegacion 3D" or "3D Navigation")
-btnNav3D:SetPoint("TOPLEFT", btnOpenCur, "BOTTOMLEFT", 0, -8)
+btnNav3D:SetPoint("LEFT", btnOpenCur, "RIGHT", 5, 0)
 btnNav3D._accent = COL_GOLD
 
 local btnHideArrow = CreateLedToggle(optBox, 146, 24, isSpanish and "Ocultar flecha" or "Hide arrow")
 btnHideArrow:SetPoint("LEFT", btnNav3D, "RIGHT", 5, 0)
 btnHideArrow._accent = COL_GOLD
+
+-- Row 4: My-level mobs (left) + isolated Abandon zone button (bottom-right, separated by an empty slot)
+local btnSafeMobs = CreateLedToggle(optBox, 146, 24, isSpanish and "Mobs de mi nivel" or "My-level mobs")
+btnSafeMobs:SetPoint("TOPLEFT", btnOpenCur, "BOTTOMLEFT", 0, -8)
+btnSafeMobs._accent = COL_GOLD
+
+local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
+local btnAbandonZone = CreatePillButton(optBox, 146, 24, isSpanish and "Abandonar zona" or "Abandon zone")
+btnAbandonZone:SetPoint("TOPRIGHT", btnHideArrow, "BOTTOMRIGHT", 0, -8)
+btnAbandonZone._accent = COL_DANGER
+btnAbandonZone.SetActiveStyle = function(self)
+    self._active = false
+    self:SetBackdropColor(0.14, 0.05, 0.06, 0.92)
+    self:SetBackdropBorderColor(0.62, 0.24, 0.24, 0.78)
+    self.label:SetTextColor(0.92, 0.58, 0.56)
+end
+btnAbandonZone:SetScript("OnEnter", function(self)
+    self:SetBackdropColor(0.28, 0.08, 0.09, 0.98)
+    self:SetBackdropBorderColor(COL_DANGER[1], COL_DANGER[2], COL_DANGER[3], 1.0)
+    self.label:SetTextColor(1.0, 0.80, 0.78)
+end)
+btnAbandonZone:SetActiveStyle()
 
 -- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill (Unified Polestar Gold/Blue)
 local currentTab = "radar" -- "radar" | "active"

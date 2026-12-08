@@ -4,6 +4,15 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.9] - 2026-12-08
+
+### Improved
+- **Safer `/mg` Control Deck Layout:**
+  - Moved the **Abandon zone** button into its own isolated bottom-right slot with a distinct subtle red warning style so it is never clicked by accident.
+  - Grouped **3D Navigation** and **Hide arrow** cleanly side-by-side next to **Open current guide**, with **My-level mobs** cleanly aligned on the bottom-left.
+
+---
+
 ## [1.5.8] - 2026-12-08
 
 ### Added
