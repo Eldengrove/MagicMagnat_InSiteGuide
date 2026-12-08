@@ -2099,13 +2099,16 @@ end
 local function IndexPreFarmGoals(goals, QDB)
     if type(goals) ~= "table" then return end
     for _, g in ipairs(goals) do
-        -- Only index true pre-farm collect steps (no quest required yet);
-        -- quest-locked drops (g.quest ~= nil) cannot drop until the quest is accepted.
-        if type(g) == "table" and g.t == "collect" and not g.quest then
+        -- Only index true pre-farm collect steps (raw guide goals with NO quest attached);
+        -- quest-locked drops cannot drop until the quest is accepted.
+        if type(g) == "table" and g.t == "collect" and not g.quest and not g.questID and not g.q then
             local itemID = tonumber(g.item or g.id)
             local classID = itemID and ((C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(itemID)))
                 or (GetItemInfoInstant and select(6, GetItemInfoInstant(itemID))))
-            if itemID and itemID > 0 and classID ~= 12 then
+            local bindType = itemID and ((C_Item and C_Item.GetItemInfo and select(14, C_Item.GetItemInfo(itemID)))
+                or (GetItemInfo and select(14, GetItemInfo(itemID))))
+            -- Exclude Quest class (12), Bind-on-Pickup (1), and Quest-bound (4)
+            if itemID and itemID > 0 and classID ~= 12 and bindType ~= 1 and bindType ~= 4 then
             local have = (
                 (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID, true))
                 or (GetItemCount and GetItemCount(itemID, true)) or 0
@@ -2159,7 +2162,8 @@ local function RebuildPreFarmNpcCache()
         pcall(QDB.Load)
     end
 
-    -- 1. Current step + next 3 upcoming steps in active guide
+    -- Inspect ONLY raw guide goals of current + next 3 upcoming steps
+    -- (never GetWhileHereList views, whose view objects strip `goal.quest`!)
     if Polestar.Engine.GetGuide and Polestar.Engine.GetStepIndex then
         local okG, g = pcall(Polestar.Engine.GetGuide)
         local okI, stepIdx = pcall(Polestar.Engine.GetStepIndex)
@@ -2168,35 +2172,6 @@ local function RebuildPreFarmNpcCache()
                 if g.steps[idx] and g.steps[idx].goals then
                     IndexPreFarmGoals(g.steps[idx].goals, QDB)
                 end
-            end
-        end
-    end
-
-    -- 2. Active "While you're here" emerging steps
-    if Polestar.Engine.GetWhileHereList then
-        local okW, list = pcall(Polestar.Engine.GetWhileHereList)
-        if okW and type(list) == "table" then
-            for _, wh in ipairs(list) do
-                if type(wh) == "table" then
-                    if type(wh.step) == "table" and wh.step.goals then
-                        IndexPreFarmGoals(wh.step.goals, QDB)
-                    elseif type(wh.goal) == "table" then
-                        IndexPreFarmGoals({ wh.goal }, QDB)
-                    elseif wh.t then
-                        IndexPreFarmGoals({ wh }, QDB)
-                    end
-                end
-            end
-        end
-    elseif Polestar.Engine.GetWhileHere then
-        local okW, wh = pcall(Polestar.Engine.GetWhileHere)
-        if okW and type(wh) == "table" then
-            if type(wh.step) == "table" and wh.step.goals then
-                IndexPreFarmGoals(wh.step.goals, QDB)
-            elseif type(wh.goal) == "table" then
-                IndexPreFarmGoals({ wh.goal }, QDB)
-            elseif wh.t then
-                IndexPreFarmGoals({ wh }, QDB)
             end
         end
     end
