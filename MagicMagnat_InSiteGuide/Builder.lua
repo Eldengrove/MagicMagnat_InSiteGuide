@@ -1357,6 +1357,181 @@ local function GetZoneHiddenBreakdown(meta)
     return { done = done, active = active, avail = avail, opt = opt, pre = pre, grey = grey, high = high }
 end
 
+-- Helper: list Auction House buyable quest items ONLY for quests that Magic Magnat
+-- actually plans for this character under current filters (active + available now),
+-- subtracting items already owned in bags/bank.
+local function GetZoneAuctionBuys(meta)
+    if not meta or type(meta.quests) ~= "table" or type(meta.allSteps) ~= "table" then return {} end
+    local AB = Polestar and Polestar.AuctionBuys
+    local Q  = Polestar and Polestar.QuestDB
+    if not (AB and AB.Judge and Q and Q.IsLoaded and Q.IsLoaded()) then return {} end
+    if Polestar.Materials and Polestar.Materials.SelfFound and Polestar.Materials.SelfFound() then
+        return {}
+    end
+
+    local lvl = (UnitLevel and UnitLevel("player")) or 1
+    if not lvl or lvl < 1 then lvl = 1 end
+    local cfg = GetSettings()
+    local greyMax = GetGreyMaxLevel(lvl)
+    local maxLvlShown = (cfg.mode == "normal") and (lvl + 2) or (lvl + 4)
+    local minLvlShown = (cfg.mode == "all") and 1 or (greyMax + 1)
+    local reachable = ComputeReachableQuests(meta.quests, lvl, cfg.mode, cfg.elites)
+
+    -- 1. Build exact set of quests Magic Magnat plans for the player right now
+    local plannedQuests = {}
+    for _, item in ipairs(meta.quests) do
+        local q, ql = item.q, item.qlvl
+        if q and not IsQuestCompletedSafe(q) then
+            if IsOnQuestSafe(q) then
+                plannedQuests[q] = true
+            elseif MatchesPlayerOnly(item.only)
+                and (not item.optional or cfg.elites)
+                and ql >= minLvlShown and ql <= maxLvlShown
+                and reachable[q]
+            then
+                plannedQuests[q] = true
+            end
+        end
+    end
+    if not next(plannedQuests) then return {} end
+
+    -- 2. Collect vendor-bought items in this zone so they are never suggested for AH
+    local buys = {}
+    for _, step in ipairs(meta.allSteps) do
+        if type(step.goals) == "table" then
+            for _, g in ipairs(step.goals) do
+                if g.t == "buy" and type(g.item) == "number" then
+                    buys[g.item] = true
+                end
+            end
+        end
+    end
+
+    local objCache = {}
+    local function getQuestObj(q)
+        local o = objCache[q]
+        if o == nil then
+            local rec = Q.QuestRecord and Q.QuestRecord(q)
+            o = (rec and Q.F and Q.F.OBJ and type(rec[Q.F.OBJ]) == "table") and rec[Q.F.OBJ] or false
+            objCache[q] = o
+        end
+        return o
+    end
+
+    local function findPlannedQuestForItem(startIdx, itemId)
+        local lastIdx = math.min(#meta.allSteps, startIdx + 40)
+        for t = startIdx, lastIdx do
+            local gs = meta.allSteps[t] and meta.allSteps[t].goals
+            if type(gs) == "table" then
+                for _, g in ipairs(gs) do
+                    local q = tonumber(g.quest)
+                    if q and plannedQuests[q] then
+                        local obj = getQuestObj(q)
+                        if obj then
+                            for k = 1, #obj, 3 do
+                                if obj[k] == 2 and obj[k + 1] == itemId then
+                                    return q
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    -- 3. Gather item needs strictly from planned quests
+    local wants, order = {}, {}
+    local function addWant(itemId, q, count, goal)
+        if type(itemId) ~= "number" or not q or not plannedQuests[q] then return end
+        if Q.HandsOver and Q.HandsOver(q, itemId) then return end
+        count = tonumber(count) or 1
+        if count < 1 then count = 1 end
+        local w = wants[itemId]
+        if not w then
+            w = { quests = {}, goal = nil, itemName = nil }
+            wants[itemId] = w
+            order[#order + 1] = itemId
+        end
+        if not w.quests[q] or count > w.quests[q] then
+            w.quests[q] = count
+        end
+        if goal and not w.goal then
+            w.goal = goal
+        end
+        if goal and goal.itemName and not w.itemName then
+            w.itemName = goal.itemName
+        end
+    end
+
+    for sIdx, step in ipairs(meta.allSteps) do
+        if type(step.goals) == "table" then
+            for _, g in ipairs(step.goals) do
+                local t = g.t
+                if t == "collect" and type(g.item) == "number" then
+                    local q = tonumber(g.quest) or findPlannedQuestForItem(sIdx, g.item)
+                    if q and plannedQuests[q] then
+                        addWant(g.item, q, g.count or 1, g)
+                    end
+                elseif (t == "complete" or t == "turnin") and g.quest then
+                    local q = tonumber(g.quest)
+                    if q and plannedQuests[q] then
+                        local obj = getQuestObj(q)
+                        if obj then
+                            for k = 1, #obj, 3 do
+                                if obj[k] == 2 and type(obj[k + 1]) == "number" then
+                                    addWant(obj[k + 1], q, obj[k + 2] or 1, nil)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 4. Judge each item via Polestar's AH rules and subtract bags + bank
+    local results = {}
+    for _, itemId in ipairs(order) do
+        local w = wants[itemId]
+        local totalNeed = 0
+        for _, cnt in pairs(w.quests) do
+            totalNeed = totalNeed + cnt
+        end
+        local have = 0
+        if C_Item and C_Item.GetItemCount then
+            have = C_Item.GetItemCount(itemId, true) or 0
+        elseif GetItemCount then
+            have = GetItemCount(itemId, true) or 0
+        end
+        local short = totalNeed - have
+        if short > 0 then
+            local ok, why, kills = pcall(AB.Judge, itemId, totalNeed, w.goal, buys)
+            if ok and why then
+                local name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemId))
+                    or (GetItemInfo and GetItemInfo(itemId))
+                    or w.itemName
+                if not name and Q.ItemRecord then
+                    local rec = Q.ItemRecord(itemId)
+                    if rec and rec[1] then name = rec[1] end
+                end
+                results[#results + 1] = {
+                    item  = itemId,
+                    name  = name or ("Item #" .. itemId),
+                    short = short,
+                    have  = have,
+                    need  = totalNeed,
+                    why   = why,
+                    kills = kills,
+                }
+            end
+        end
+    end
+
+    return results
+end
+
 -- Helper: jump Polestar's active zone guide & 3D arrow straight to a specific quest's step
 local function JumpToQuestInCurrentZone(qId, isComplete)
     qId = tonumber(qId)
@@ -2040,6 +2215,7 @@ MM.RefreshAllZones = RefreshAllZones
 MM.OpenZoneGuideInPolestar = OpenZoneGuideInPolestar
 MM.ExplainHiddenQuest = ExplainHiddenQuest
 MM.GetZoneHiddenBreakdown = GetZoneHiddenBreakdown
+MM.GetZoneAuctionBuys = GetZoneAuctionBuys
 MM.JumpToQuestInCurrentZone = JumpToQuestInCurrentZone
 MM.ExplainCurrentStep = ExplainCurrentStep
 MM.ExplainGoal = ExplainGoal

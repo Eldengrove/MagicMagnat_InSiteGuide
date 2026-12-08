@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.7  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.8  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -409,6 +409,42 @@ footerText:SetJustifyH("LEFT")
 footerText:SetWordWrap(false)
 footerText:SetTextColor(0.60, 0.67, 0.78)
 
+-- Helper: append Auction House buyable quest items for the player's planned quests in this zone
+local function AppendZoneAuctionTooltip(tt, meta)
+    if not meta or not MM.GetZoneAuctionBuys then return end
+    local ahList = MM.GetZoneAuctionBuys(meta)
+    if not ahList or #ahList == 0 then return end
+
+    tt:AddLine(" ")
+    if isSpanish then
+        tt:AddLine("|cFFFFD040Subasta recomendada (tus misiones):|r")
+    else
+        tt:AddLine("|cFFFFD040Suggested AH buys (your quests):|r")
+    end
+
+    local maxShow = 6
+    for i = 1, math.min(#ahList, maxShow) do
+        local e = ahList[i]
+        local tag = ""
+        if e.why == "made" then
+            tag = isSpanish and " |cFF9AA4B2(Fabricado)|r" or " |cFF9AA4B2(Crafted)|r"
+        elseif e.why == "gather" then
+            tag = isSpanish and " |cFF9AA4B2(Recoleccion)|r" or " |cFF9AA4B2(Gathering)|r"
+        elseif e.why == "farm" and e.kills and e.kills > 0 then
+            tag = string.format(isSpanish and " |cFF9AA4B2(~%d muertes)|r" or " |cFF9AA4B2(~%d kills)|r", e.kills)
+        end
+        local prog = ""
+        if e.have and e.have > 0 then
+            prog = string.format(" |cFF46DCC8(%d/%d)|r", e.have, e.need)
+        end
+        tt:AddLine(string.format("  |cFFFFFFFF%dx %s|r%s%s", e.short, e.name, prog, tag), 0.92, 0.92, 0.92)
+    end
+    if #ahList > maxShow then
+        local rem = #ahList - maxShow
+        tt:AddLine(string.format(isSpanish and "  |cFF9AA4B2... y %d mas|r" or "  |cFF9AA4B2... and %d more|r", rem))
+    end
+end
+
 footerHover:SetScript("OnEnter", function(self)
     local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
@@ -434,6 +470,7 @@ footerHover:SetScript("OnEnter", function(self)
         GameTooltip:AddLine(string.format("  Low-level (Grey): |cFF999999%d|r", bd.grey), 0.85, 0.85, 0.85)
         GameTooltip:AddLine(string.format("  Missing prerequisite: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85)
     end
+    AppendZoneAuctionTooltip(GameTooltip, curMeta)
     GameTooltip:Show()
 end)
 footerHover:SetScript("OnLeave", function()
@@ -509,6 +546,7 @@ local function GetOrCreateRow(index)
                     if bd.grey > 0 then GameTooltip:AddLine(string.format("  Grises: |cFF999999%d|r", bd.grey), 0.85, 0.85, 0.85) end
                     if bd.pre > 0  then GameTooltip:AddLine(string.format("  Cadena previa: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85) end
                 end
+                AppendZoneAuctionTooltip(GameTooltip, meta)
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("|cFF46DCC8Pulsa Abrir|r para cargar esta zona en Polestar", 0.75, 0.85, 0.95)
             else
@@ -525,6 +563,7 @@ local function GetOrCreateRow(index)
                     if bd.grey > 0 then GameTooltip:AddLine(string.format("  Grey: |cFF999999%d|r", bd.grey), 0.85, 0.85, 0.85) end
                     if bd.pre > 0  then GameTooltip:AddLine(string.format("  Missing pre: |cFFFFAA00%d|r", bd.pre), 0.85, 0.85, 0.85) end
                 end
+                AppendZoneAuctionTooltip(GameTooltip, meta)
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("|cFF46DCC8Click Open|r to load this zone in Polestar", 0.75, 0.85, 0.95)
             end

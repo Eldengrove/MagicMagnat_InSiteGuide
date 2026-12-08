@@ -4,6 +4,16 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.8] - 2026-12-08
+
+### Added
+- **Smart Auction House Preview in `/mg` Map Tooltips:**
+  - Hovering over any zone card in the `/mg` Map Radar (or the current zone footer) now shows a **Suggested AH buys (your quests)** section whenever that zone has tradeable quest items worth grabbing before you fly out (such as crafted items, gathering materials you can't gather, or long drops).
+  - **100% filter-aware:** Only checks quests actually planned for you right now under your active filters (level range, mode, `Opt / Elites` toggle, prerequisites, and uncompleted quests) — it will never tell you to buy items for quests you have hidden or already finished.
+  - Automatically subtracts items you already own in your bags and bank, excludes vendor-sold items, and stays hidden on Self-Found characters.
+
+---
+
 ## [1.5.7] - 2026-12-08
 
 ### Fixed
