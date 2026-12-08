@@ -8,6 +8,7 @@
 ## Dependencies: Polestar, Polestar_Guides
 ## SavedVariables: MagicMagnatDB
 ## X-License: GPL-3.0-only
+## X-Curse-Project-ID: 1856353
 
 PreHook.lua
 Builder.lua
