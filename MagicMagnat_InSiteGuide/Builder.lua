@@ -311,6 +311,18 @@ local function CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
     return copy
 end
 
+local function IsGroupEliteStep(step)
+    if type(step) ~= "table" then return false end
+    if type(step.when) == "table" then
+        for _, cond in ipairs(step.when) do
+            if type(cond) == "table" and (cond.k == "group" or cond.k == "elite") then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 -- Build live filtered steps according to active difficulty mode + elites toggle + safeMobs toggle
 -- Always preserves active quests in the player's log, and drops orphaned non-quest goals
 -- when every quest in a step was filtered out.
@@ -323,12 +335,17 @@ local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includ
 
         for _, goal in ipairs(step.goals) do
             local qId = goal.quest and tonumber(goal.quest) or nil
+            local isOptOrElite = (goal.optional == true) or (goal.group ~= nil)
             if not qId then
-                keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
+                if not isOptOrElite or includeElites then
+                    keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
+                end
             else
                 hadQuestGoals = true
                 local ql = (goal.qlvl and tonumber(goal.qlvl)) or questLevels[qId]
-                if IsOnQuestSafe(qId) or IsQuestInMode(ql, playerLvl, mode) then
+                local onQuest = IsOnQuestSafe(qId)
+                local eliteAllowed = (not isOptOrElite) or includeElites or onQuest
+                if eliteAllowed and (onQuest or IsQuestInMode(ql, playerLvl, mode)) then
                     keptQuestGoals = keptQuestGoals + 1
                     keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
                 end
@@ -800,6 +817,7 @@ local function TryBuildZonesFromPolestar()
                                 if ql < b.minLevel then b.minLevel = ql end
                                 if ql > b.maxLevel then b.maxLevel = ql end
                             end
+                            local isOptOrElite = (goal.optional == true) or IsGroupEliteStep(step) or (goal.group ~= nil)
                             if gt == "accept" and qId then
                                 b.acceptCount = b.acceptCount + 1
                                 if ql then
@@ -808,11 +826,15 @@ local function TryBuildZonesFromPolestar()
                                         qlvl     = ql,
                                         pre      = goal.pre,
                                         only     = goal.only or step.only,
-                                        optional = goal.optional == true,
+                                        optional = isOptOrElite,
                                     }
                                 end
                             end
-                            cleanGoals[#cleanGoals + 1] = CloneGoal(goal, false)
+                            local cg = CloneGoal(goal, false)
+                            if isOptOrElite then
+                                cg.optional = true
+                            end
+                            cleanGoals[#cleanGoals + 1] = cg
                         end
                     end
 

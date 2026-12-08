@@ -4,6 +4,16 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.6] - 2026-12-08
+
+### Fixed
+- **Group & Elite Quest Filtering on WoW Forever Zones (`Opt / Elites` toggle):**
+  - Newer WoW Forever zone guides in Polestar (such as *Riverglades* — e.g. `Snargl's Snout`) mark group/elite quests using `step.when = { { k = "group" } }` and `goal.group = { kind = "elite" }` rather than `goal.optional`.
+  - Magic Magnat now detects all three flags (`goal.optional`, `step.when` with `k = "group"`/`"elite"`, and `goal.group`) in both the Map Radar quest counts and live filtered guide steps.
+  - When **`Opt / Elites`** is OFF, group/elite quests are now strictly hidden across all zones (unless you have already manually accepted them in your Quest Log); toggling **`Opt / Elites`** ON immediately restores them live.
+
+---
+
 ## [1.5.5] - 2026-12-08
 
 ### Added
