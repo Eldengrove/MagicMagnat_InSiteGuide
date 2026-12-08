@@ -4,6 +4,15 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.11] - 2026-12-08
+
+### Fixed
+- **Solo Quests With Nearby Patrolling Elites (e.g. *Foreman's Plight* in Riverglades):**
+  - Fixed an issue where normal solo quests that only had an *"elite nearby"* warning on a collect/kill step could have their objective hidden while `Opt / Elites` was OFF, sending you to turn in the quest before collecting its item.
+  - Quest filtering is now 100% consistent across all steps of a quest (accept, objectives, and turn-in), and manually accepting any hidden optional/elite quest in your current zone immediately adopts all of its steps into your live guide.
+
+---
+
 ## [1.5.10] - 2026-12-08
 
 ### Fixed

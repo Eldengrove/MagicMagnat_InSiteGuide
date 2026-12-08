@@ -323,10 +323,39 @@ local function IsGroupEliteStep(step)
     return false
 end
 
+-- Helper: true ONLY when a goal is genuinely optional or a group/elite quest.
+-- Note: `goal.group.near == true` is just a proximity warning ("elite patrolling nearby")
+-- on a normal solo quest (e.g. Foreman's Plight in Riverglades), NOT a group quest!
+local function IsGoalOptionalOrElite(goal)
+    if type(goal) ~= "table" then return false end
+    if goal.optional == true then return true end
+    if type(goal.group) == "table" and not goal.group.near then
+        return true
+    end
+    return false
+end
+
 -- Build live filtered steps according to active difficulty mode + elites toggle + safeMobs toggle
--- Always preserves active quests in the player's log, and drops orphaned non-quest goals
--- when every quest in a step was filtered out.
+-- Always preserves active quests in the player's log, keeps all steps of a quest consistent
+-- (never keeping accept/turnin while hiding its collect/kill objective), and drops orphaned
+-- non-quest goals when every quest in a step was filtered out.
 local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includeElites, safeMobs)
+    -- Pass 1: determine which quests are genuinely optional/elite as a whole
+    local eliteQuests = {}
+    if not includeElites then
+        for _, step in ipairs(allSteps) do
+            if type(step.goals) == "table" then
+                for _, goal in ipairs(step.goals) do
+                    local qId = goal.quest and tonumber(goal.quest) or nil
+                    if qId and IsGoalOptionalOrElite(goal) then
+                        eliteQuests[qId] = true
+                    end
+                end
+            end
+        end
+    end
+
+    -- Pass 2: build filtered steps consistently
     local filtered = {}
     for _, step in ipairs(allSteps) do
         local hadQuestGoals = false
@@ -335,7 +364,7 @@ local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includ
 
         for _, goal in ipairs(step.goals) do
             local qId = goal.quest and tonumber(goal.quest) or nil
-            local isOptOrElite = (goal.optional == true) or (goal.group ~= nil)
+            local isOptOrElite = IsGoalOptionalOrElite(goal) or (qId and eliteQuests[qId] == true)
             if not qId then
                 if not isOptOrElite or includeElites then
                     keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
@@ -817,7 +846,7 @@ local function TryBuildZonesFromPolestar()
                                 if ql < b.minLevel then b.minLevel = ql end
                                 if ql > b.maxLevel then b.maxLevel = ql end
                             end
-                            local isOptOrElite = (goal.optional == true) or IsGroupEliteStep(step) or (goal.group ~= nil)
+                            local isOptOrElite = IsGoalOptionalOrElite(goal) or IsGroupEliteStep(step)
                             if gt == "accept" and qId then
                                 b.acceptCount = b.acceptCount + 1
                                 if ql then
@@ -1219,7 +1248,16 @@ evFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
                 if meta and meta.questLevels[qId] then
                     local lvl = (UnitLevel and UnitLevel("player")) or 1
                     local cfg = GetSettings()
-                    if not IsQuestInMode(meta.questLevels[qId], lvl, cfg.mode) then
+                    local wasOpt = false
+                    if not cfg.elites and type(meta.quests) == "table" then
+                        for _, item in ipairs(meta.quests) do
+                            if item.q == qId and item.optional then
+                                wasOpt = true
+                                break
+                            end
+                        end
+                    end
+                    if wasOpt or not IsQuestInMode(meta.questLevels[qId], lvl, cfg.mode) then
                         RebuildSingleZone(meta, lvl, cfg)
                     end
                 end
