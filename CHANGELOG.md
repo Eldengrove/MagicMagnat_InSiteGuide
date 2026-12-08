@@ -4,6 +4,16 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.7] - 2026-12-08
+
+### Fixed
+- **Minimap Button Compatibility (Square, Resized & Custom Minimaps):**
+  - The Magic Magnat minimap button now automatically adapts to square, round, corner-shaped, and resized minimaps instead of overlapping inside square minimaps.
+  - Full compatibility with popular minimap addons and button collectors (such as ElvUI, SexyMap, HidingBar, and Minimap Button Bag).
+  - Left-Click, Right-Click, hover tooltip, dragging around the minimap border, and `/mg minimap` toggle all continue to work seamlessly.
+
+---
+
 ## [1.5.6] - 2026-12-08
 
 ### Fixed

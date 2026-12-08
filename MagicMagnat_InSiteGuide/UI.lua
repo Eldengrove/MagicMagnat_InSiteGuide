@@ -281,7 +281,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.6  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.7  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -1302,67 +1302,16 @@ MM.ToggleUI = function()
 end
 
 -- =============================================================================
--- Draggable Minimap Button (Polestar Gold & Cosmic Indigo)
+-- Minimap Button (LibDataBroker-1.1 + LibDBIcon-1.0 with Shape-Aware Fallback)
+-- Supports round, square, corner-shaped, resized minimaps & button collectors!
 -- =============================================================================
-local miniBtn = CreateFrame("Button", "MagicMagnatMinimapBtn", Minimap)
-miniBtn:SetSize(31, 31)
-miniBtn:SetFrameStrata("MEDIUM")
-miniBtn:SetFrameLevel(8)
-miniBtn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-miniBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-miniBtn:RegisterForDrag("LeftButton")
-
-local miniBg = miniBtn:CreateTexture(nil, "BACKGROUND")
-miniBg:SetSize(21, 21)
-miniBg:SetPoint("CENTER", 0, 1)
-miniBg:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
-miniBg:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-local miniBorder = miniBtn:CreateTexture(nil, "OVERLAY")
-miniBorder:SetSize(53, 53)
-miniBorder:SetPoint("TOPLEFT", 0, 0)
-miniBorder:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-
-local function UpdateMinimapPos(angle)
-    local rad = math.rad(angle or 220)
-    local radius = 80
-    miniBtn:ClearAllPoints()
-    miniBtn:SetPoint("CENTER", Minimap, "CENTER", math.cos(rad) * radius, math.sin(rad) * radius)
-end
-
-miniBtn:SetScript("OnDragStart", function(self)
-    self:SetScript("OnUpdate", function()
-        local mx, my = Minimap:GetCenter()
-        local cx, cy = GetCursorPosition()
-        local scale = Minimap:GetEffectiveScale()
-        cx, cy = cx / scale, cy / scale
-        local angle = math.deg(math.atan2(cy - my, cx - mx))
-        local cfg = MM.GetSettings()
-        cfg.minimapAngle = angle
-        UpdateMinimapPos(angle)
-    end)
-end)
-
-miniBtn:SetScript("OnDragStop", function(self)
-    self:SetScript("OnUpdate", nil)
-end)
-
-miniBtn:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
-        btnOpenCur:Click()
-    else
-        MM.ToggleUI()
-    end
-end)
-
-miniBtn:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("|cFFE8C258Magic Magnat|r |cFF46DCC8In-Site Guide|r")
+local function PopulateMinimapTooltip(tt)
+    tt:AddLine("|cFFE8C258Magic Magnat|r |cFF46DCC8In-Site Guide|r")
     local curMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local myFac = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
     local meta = MM.GetZoneMetaByFacMap(myFac, curMap)
     if meta then
-        GameTooltip:AddLine(string.format(
+        tt:AddLine(string.format(
             isSpanish and "%s: |cFFFFD040%d|r misiones disponibles" or "%s: |cFFFFD040%d|r quests available",
             meta.zoneName, meta.lastTotal or 0
         ), 0.9, 0.9, 0.9)
@@ -1373,46 +1322,202 @@ miniBtn:SetScript("OnEnter", function(self)
         if q.isComplete then rdy = rdy + 1 end
     end
     if rdy > 0 then
-        GameTooltip:AddLine(string.format(
+        tt:AddLine(string.format(
             isSpanish and "|cFF44FF44%d misiones listas para entregar aqui!|r" or "|cFF44FF44%d quests ready to turn in here!|r",
             rdy
         ))
     end
-    GameTooltip:AddLine(" ")
+    tt:AddLine(" ")
     if isSpanish then
-        GameTooltip:AddLine("|cFF46DCC8Clic Izq:|r Abrir panel de mapas y opciones", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("|cFF46DCC8Clic Der:|r Abrir guia del mapa actual", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("|cFF9AA4B2Arrastrar:|r Mover boton alrededor del minimapa", 0.7, 0.7, 0.7)
+        tt:AddLine("|cFF46DCC8Clic Izq:|r Abrir panel de mapas y opciones", 0.85, 0.85, 0.85)
+        tt:AddLine("|cFF46DCC8Clic Der:|r Abrir guia del mapa actual", 0.85, 0.85, 0.85)
+        tt:AddLine("|cFF9AA4B2Arrastrar:|r Mover boton alrededor del minimapa", 0.7, 0.7, 0.7)
     else
-        GameTooltip:AddLine("|cFF46DCC8Left-Click:|r Toggle map radar & options", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("|cFF46DCC8Right-Click:|r Open current zone guide", 0.85, 0.85, 0.85)
-        GameTooltip:AddLine("|cFF9AA4B2Drag:|r Reposition around minimap", 0.7, 0.7, 0.7)
+        tt:AddLine("|cFF46DCC8Left-Click:|r Toggle map radar & options", 0.85, 0.85, 0.85)
+        tt:AddLine("|cFF46DCC8Right-Click:|r Open current zone guide", 0.85, 0.85, 0.85)
+        tt:AddLine("|cFF9AA4B2Drag:|r Reposition around minimap", 0.7, 0.7, 0.7)
     end
-    GameTooltip:Show()
-end)
+end
 
-miniBtn:SetScript("OnLeave", function()
-    GameTooltip:Hide()
-end)
+-- Standard quadrant shape table (matches LibDBIcon-1.0 for GetMinimapShape())
+local MINIMAP_SHAPES = {
+    ["ROUND"]                 = { true,  true,  true,  true  },
+    ["SQUARE"]                = { false, false, false, false },
+    ["CORNER-TOPLEFT"]        = { false, false, false, true  },
+    ["CORNER-TOPRIGHT"]       = { false, false, true,  false },
+    ["CORNER-BOTTOMLEFT"]     = { false, true,  false, false },
+    ["CORNER-BOTTOMRIGHT"]    = { true,  false, false, false },
+    ["SIDE-LEFT"]             = { false, true,  false, true  },
+    ["SIDE-RIGHT"]            = { true,  false, true,  false },
+    ["SIDE-TOP"]              = { false, false, true,  true  },
+    ["SIDE-BOTTOM"]           = { true,  true,  false, false },
+    ["TRICORNER-TOPLEFT"]     = { false, true,  true,  true  },
+    ["TRICORNER-TOPRIGHT"]    = { true,  false, true,  true  },
+    ["TRICORNER-BOTTOMLEFT"]  = { true,  true,  false, true  },
+    ["TRICORNER-BOTTOMRIGHT"] = { true,  true,  true,  false },
+}
 
--- Restore saved minimap position & visibility on login
+local ldbIconLib = nil
+local fallbackBtn = nil
+
+local function UpdateFallbackMinimapPos(angle)
+    if not fallbackBtn or not Minimap then return end
+    local rad = math.rad(angle or 220)
+    local x, y = math.cos(rad), math.sin(rad)
+    local q = 1
+    if x < 0 then q = q + 1 end
+    if y > 0 then q = q + 2 end
+
+    local shape = (GetMinimapShape and GetMinimapShape()) or "ROUND"
+    local quadTable = MINIMAP_SHAPES[shape] or MINIMAP_SHAPES["ROUND"]
+
+    local w = (Minimap:GetWidth() / 2) + 5
+    local h = (Minimap:GetHeight() / 2) + 5
+    if quadTable[q] then
+        x, y = x * w, y * h
+    else
+        local diagW = math.sqrt(2 * (w * w)) - 10
+        local diagH = math.sqrt(2 * (h * h)) - 10
+        x = math.max(-w, math.min(x * diagW, w))
+        y = math.max(-h, math.min(y * diagH, h))
+    end
+
+    fallbackBtn:ClearAllPoints()
+    fallbackBtn:SetPoint("CENTER", Minimap, "CENTER", x, y)
+end
+
+local function CreateFallbackMinimapButton()
+    if fallbackBtn then return end
+    local btn = CreateFrame("Button", "MagicMagnatMinimapBtn", Minimap)
+    btn:SetSize(31, 31)
+    btn:SetFrameStrata("MEDIUM")
+    btn:SetFrameLevel(8)
+    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:RegisterForDrag("LeftButton")
+
+    local miniBg = btn:CreateTexture(nil, "BACKGROUND")
+    miniBg:SetSize(21, 21)
+    miniBg:SetPoint("CENTER", 0, 1)
+    miniBg:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+    miniBg:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local miniBorder = btn:CreateTexture(nil, "OVERLAY")
+    miniBorder:SetSize(53, 53)
+    miniBorder:SetPoint("TOPLEFT", 0, 0)
+    miniBorder:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    btn:SetScript("OnDragStart", function(self)
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local cx, cy = GetCursorPosition()
+            local scale = Minimap:GetEffectiveScale()
+            cx, cy = cx / scale, cy / scale
+            local angle = math.deg(math.atan2(cy - my, cx - mx))
+            local cfg = MM.GetSettings()
+            cfg.minimapAngle = angle
+            UpdateFallbackMinimapPos(angle)
+        end)
+    end)
+
+    btn:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+    end)
+
+    btn:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            btnOpenCur:Click()
+        else
+            MM.ToggleUI()
+        end
+    end)
+
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        PopulateMinimapTooltip(GameTooltip)
+        GameTooltip:Show()
+    end)
+
+    btn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    if Minimap and Minimap.HookScript then
+        Minimap:HookScript("OnSizeChanged", function()
+            local cfg = MM.GetSettings()
+            UpdateFallbackMinimapPos(cfg.minimapAngle or 220)
+        end)
+    end
+
+    fallbackBtn = btn
+end
+
 MM.UpdateMinimapVisibility = function()
     local cfg = MM.GetSettings()
-    if cfg.hideMinimap then
-        miniBtn:Hide()
+    if ldbIconLib then
+        cfg.minimap = cfg.minimap or {}
+        cfg.minimap.hide = cfg.hideMinimap and true or false
+        if cfg.hideMinimap then
+            ldbIconLib:Hide("MagicMagnat")
+        else
+            ldbIconLib:Show("MagicMagnat")
+        end
+    elseif fallbackBtn then
+        if cfg.hideMinimap then
+            fallbackBtn:Hide()
+        else
+            fallbackBtn:Show()
+        end
+    end
+end
+
+local function InitMinimapButton()
+    local cfg = MM.GetSettings()
+    cfg.minimap = cfg.minimap or {}
+    if cfg.minimap.minimapPos == nil then
+        cfg.minimap.minimapPos = cfg.minimapAngle or 220
+    end
+    cfg.minimap.hide = cfg.hideMinimap and true or false
+
+    local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
+    local LDBIcon = LibStub and LibStub("LibDBIcon-1.0", true)
+
+    if LDB and LDBIcon then
+        local dataObj = LDB:GetDataObjectByName("MagicMagnat") or LDB:NewDataObject("MagicMagnat", {
+            type = "launcher",
+            text = "Magic Magnat",
+            icon = "Interface\\Icons\\INV_Misc_Map_01",
+            OnClick = function(_, button)
+                if button == "RightButton" then
+                    btnOpenCur:Click()
+                else
+                    MM.ToggleUI()
+                end
+            end,
+            OnTooltipShow = function(tt)
+                PopulateMinimapTooltip(tt)
+            end,
+        })
+        if not LDBIcon:IsRegistered("MagicMagnat") then
+            LDBIcon:Register("MagicMagnat", dataObj, cfg.minimap)
+        end
+        ldbIconLib = LDBIcon
+        MM.UpdateMinimapVisibility()
     else
-        miniBtn:Show()
+        CreateFallbackMinimapButton()
+        UpdateFallbackMinimapPos(cfg.minimapAngle or 220)
+        MM.UpdateMinimapVisibility()
+        C_Timer.After(1.0, function()
+            UpdateFallbackMinimapPos(cfg.minimapAngle or 220)
+        end)
     end
 end
 
 local uiInit = CreateFrame("Frame")
 uiInit:RegisterEvent("PLAYER_LOGIN")
 uiInit:SetScript("OnEvent", function()
-    local cfg = MM.GetSettings()
-    UpdateMinimapPos(cfg.minimapAngle or 220)
-    MM.UpdateMinimapVisibility()
+    InitMinimapButton()
 end)
-UpdateMinimapPos(220)
 
 -- =============================================================================
 -- Smart QuestFrame Cosmic Info Strip (explains why an offered quest was hidden)
