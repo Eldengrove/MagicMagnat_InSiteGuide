@@ -3,7 +3,7 @@
 **Situational Zone-by-Zone Leveling Pack & Live Map Radar UI for Polestar**
 *WoW Forever — Alliance & Horde, Levels 1–60 | 100% Standalone | Zero Polestar Core Modifications*
 
-![Magic Magnat In-Site Guide Hero Showcase](images/Promo_1_Hero_Overview.png)
+![Magic Magnat In-Site Guide Hero Showcase](images/01_MagicMagnat_Hero_Overview.png)
 
 ---
 
@@ -36,19 +36,23 @@ Use **Magic Magnat** when you want to pick a zone and play through it seamlessly
 
 ---
 
-## Live Map Radar & Active Quests
+## Live Map Radar & Filter Insight
 
-![Live Map Radar and Active Quests](images/Promo_2_MapRadar_ActiveHere.png)
+![Live Map Radar and Filter Insight](images/02_Live_Map_Radar_And_Filters.png)
 
-## Native 3D Navigation & Cosmic Control Deck
+## Native 3D Navigation & Dual Tracking
 
-![Native 3D Navigation and Smart Controls](images/Promo_3_Native_3D_Navigation.png)
+![Native 3D Navigation and Dual Tracking](images/03_Native_3D_Navigation.png)
 
-![The Cosmic Control Deck](images/Promo_4_Cosmic_Control_Deck.png)
+## Precision Route Controls & WoW Forever Ready
+
+![Precision Route and Safety Controls](images/04_Precision_Route_Controls.png)
+
+![Crafted for WoW Forever and Polestar](images/05_WoW_Forever_And_PreFarm.png)
 
 ---
 
-## Features in Detail (v1.5.4) — [Full Changelog](CHANGELOG.md)
+## Features in Detail (v1.5.8) — [Full Changelog](CHANGELOG.md)
 
 ### 1. One Unified Guide Per Map (Alliance & Horde, 1–60)
 All multi-zone leveling fragments are cleanly merged into **one self-contained guide per map**. Cross-border objectives on the same continent (for example, quests accepted in Hillsbrad Foothills whose mobs live just across the border in Alterac Mountains) automatically stay together in the quest's home zone so chains never break or ask you to turn in before killing.
