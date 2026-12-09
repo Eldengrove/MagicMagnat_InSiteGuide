@@ -50,9 +50,13 @@ Use **Magic Magnat** when you want to pick a zone and play through it seamlessly
 
 ![Crafted for WoW Forever and Polestar](images/05_WoW_Forever_And_PreFarm.png)
 
+## Live Polestar Theme Auto-Sync & Here Radius Slider
+
+![Live Polestar Theme Sync and Here Radius](images/06_Theme_Sync_And_Here_Radius.png)
+
 ---
 
-## Features in Detail (v1.5.8) — [Full Changelog](CHANGELOG.md)
+## Features in Detail (v1.5.13) — [Full Changelog](CHANGELOG.md)
 
 ### 1. One Unified Guide Per Map (Alliance & Horde, 1–60)
 All multi-zone leveling fragments are cleanly merged into **one self-contained guide per map**. Cross-border objectives on the same continent (for example, quests accepted in Hillsbrad Foothills whose mobs live just across the border in Alterac Mountains) automatically stay together in the quest's home zone so chains never break or ask you to turn in before killing.

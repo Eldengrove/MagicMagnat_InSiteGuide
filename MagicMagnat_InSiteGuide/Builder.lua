@@ -1952,7 +1952,44 @@ local function EnsureSuperTrackAlphaHook()
     hooksecurefunc(st, "SetAlpha", KeepSolidAlpha)
 end
 
+local pendingNav3DCVar = nil
+local pendingHereRadius = nil
+
+local function GetWhileHereRadius()
+    local cfg = GetSettings()
+    local v = tonumber(cfg.hereRadius)
+    if not v and Polestar and Polestar.Get then
+        local ok, pv = pcall(Polestar.Get, "behavior.whileHereRadius")
+        if ok then v = tonumber(pv) end
+    end
+    v = math.floor(((v or 180) + 5) / 10) * 10
+    if v < 60 then v = 60 elseif v > 500 then v = 500 end
+    return v
+end
+
+local function ApplyWhileHereRadius(val)
+    val = tonumber(val)
+    if not val then return end
+    val = math.floor((val + 5) / 10) * 10
+    if val < 60 then val = 60 elseif val > 500 then val = 500 end
+    local cfg = GetSettings()
+    cfg.hereRadius = val
+    if InCombatLockdown and InCombatLockdown() then
+        pendingHereRadius = val
+        return
+    end
+    pendingHereRadius = nil
+    if Polestar and Polestar.Set then
+        pcall(Polestar.Set, "behavior.whileHereRadius", val)
+    end
+end
+
 local function SetInGameNavCVar(enabled)
+    if InCombatLockdown and InCombatLockdown() then
+        pendingNav3DCVar = enabled and true or false
+        return
+    end
+    pendingNav3DCVar = nil
     local val = enabled and "1" or "0"
     if C_CVar and C_CVar.SetCVar then
         pcall(C_CVar.SetCVar, "showInGameNavigation", val)
@@ -2036,11 +2073,24 @@ nav3DFrame:RegisterEvent("QUEST_LOG_UPDATE")
 nav3DFrame:RegisterEvent("QUEST_ACCEPTED")
 nav3DFrame:RegisterEvent("QUEST_TURNED_IN")
 nav3DFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+nav3DFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 nav3DFrame:SetScript("OnEvent", function(_, event)
     local cfg = GetSettings()
+    if event == "PLAYER_REGEN_ENABLED" then
+        if pendingNav3DCVar ~= nil then
+            SetInGameNavCVar(pendingNav3DCVar)
+        end
+        if pendingHereRadius ~= nil then
+            ApplyWhileHereRadius(pendingHereRadius)
+        end
+        return
+    end
     if event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(1.5, function()
             ApplyHideArrow()
+            if cfg.hereRadius then
+                ApplyWhileHereRadius(cfg.hereRadius)
+            end
             if cfg.nav3D then
                 SetInGameNavCVar(true)
                 SyncNav3D(true)
@@ -2245,6 +2295,8 @@ MM.GetSettings = GetSettings
 MM.ApplyNav3D = ApplyNav3D
 MM.ApplyHideArrow = ApplyHideArrow
 MM.SyncNav3D = SyncNav3D
+MM.GetWhileHereRadius = GetWhileHereRadius
+MM.ApplyWhileHereRadius = ApplyWhileHereRadius
 MM.GetContinentKey = GetContinentKey
 MM.FormatContinentTag = FormatContinentTag
 MM.GetRankedZones = GetRankedZones

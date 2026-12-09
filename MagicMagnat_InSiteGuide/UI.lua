@@ -23,6 +23,29 @@ local COL_TEAL       = { 0.275, 0.863, 0.784, 1.00 } -- #46DCC8 arcane teal
 local COL_BTN_OFF    = { 0.075, 0.105, 0.195, 0.95 }
 local COL_BTN_ON     = { 0.220, 0.185, 0.085, 1.00 }
 local COL_BORDER_DIM = { 0.220, 0.270, 0.390, 0.70 }
+local COL_TEXT_MAIN  = { 0.940, 0.945, 0.960, 1.00 }
+local COL_TEXT_DIM   = { 0.620, 0.680, 0.780, 1.00 }
+
+local function SetCol(dst, r, g, b, a)
+    dst[1], dst[2], dst[3], dst[4] = r, g, b, a or 1
+end
+
+local function BlendOver(fg, bg, minA)
+    local fa = (fg and fg[4]) or 1
+    local br, bgc, bb = (bg and bg[1]) or 0.05, (bg and bg[2]) or 0.06, (bg and bg[3]) or 0.10
+    local fr, fgc, fb = (fg and fg[1]) or br, (fg and fg[2]) or bgc, (fg and fg[3]) or bb
+    local r = fr * fa + br * (1 - fa)
+    local g = fgc * fa + bgc * (1 - fa)
+    local b = fb * fa + bb * (1 - fa)
+    return r, g, b, math.max(minA or 0.94, fa)
+end
+
+local function RgbToHex(c)
+    local r = math.floor(math.max(0, math.min(1, (c and c[1]) or 1)) * 255 + 0.5)
+    local g = math.floor(math.max(0, math.min(1, (c and c[2]) or 1)) * 255 + 0.5)
+    local b = math.floor(math.max(0, math.min(1, (c and c[3]) or 1)) * 255 + 0.5)
+    return string.format("%02X%02X%02X", r, g, b)
+end
 
 local BACKDROP_SOLID = {
     bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -137,17 +160,17 @@ end
 local function CreateLedToggle(parent, width, height, text)
     local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
     btn:SetSize(width, height)
-    ApplyBox(btn, { 0.045, 0.068, 0.132, 0.92 }, { 0.17, 0.22, 0.34, 0.65 })
+    ApplyBox(btn, COL_BTN_OFF, COL_BORDER_DIM)
 
     local ledBg = btn:CreateTexture(nil, "ARTWORK")
     ledBg:SetSize(9, 9)
     ledBg:SetPoint("LEFT", btn, "LEFT", 10, 0)
-    ledBg:SetColorTexture(0.02, 0.03, 0.06, 0.95)
+    ledBg:SetColorTexture(0.02, 0.02, 0.03, 0.85)
 
     local led = btn:CreateTexture(nil, "OVERLAY")
     led:SetSize(7, 7)
     led:SetPoint("CENTER", ledBg, "CENTER", 0, 0)
-    led:SetColorTexture(0.28, 0.33, 0.44, 0.8)
+    led:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.85)
     btn.led = led
 
     local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -155,32 +178,37 @@ local function CreateLedToggle(parent, width, height, text)
     lbl:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
     lbl:SetJustifyH("LEFT")
     lbl:SetText(text)
-    lbl:SetTextColor(0.72, 0.77, 0.86)
+    lbl:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
     btn.label = lbl
     btn._active = false
 
     btn.SetActiveStyle = function(self, active, accentColor)
         self._active = active
-        local acc = accentColor or COL_TEAL
+        local acc = accentColor or COL_GOLD
         self._accent = acc
         if active then
-            self:SetBackdropColor(acc[1] * 0.14, acc[2] * 0.14, acc[3] * 0.14, 0.95)
-            self:SetBackdropBorderColor(acc[1], acc[2], acc[3], 0.78)
+            self:SetBackdropColor(
+                COL_BTN_OFF[1] * 0.65 + acc[1] * 0.22,
+                COL_BTN_OFF[2] * 0.65 + acc[2] * 0.22,
+                COL_BTN_OFF[3] * 0.65 + acc[3] * 0.22,
+                0.96
+            )
+            self:SetBackdropBorderColor(acc[1], acc[2], acc[3], 0.82)
             self.led:SetColorTexture(acc[1], acc[2], acc[3], 1.0)
-            self.label:SetTextColor(0.95, 0.97, 1.0)
+            self.label:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
         else
-            self:SetBackdropColor(0.045, 0.068, 0.132, 0.92)
-            self:SetBackdropBorderColor(0.17, 0.22, 0.34, 0.65)
-            self.led:SetColorTexture(0.26, 0.31, 0.42, 0.85)
-            self.label:SetTextColor(0.64, 0.70, 0.80)
+            self:SetBackdropColor(COL_BTN_OFF[1], COL_BTN_OFF[2], COL_BTN_OFF[3], COL_BTN_OFF[4])
+            self:SetBackdropBorderColor(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.72)
+            self.led:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.85)
+            self.label:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
         end
     end
 
     btn:SetScript("OnEnter", function(self)
         if not self._active then
-            self:SetBackdropColor(0.085, 0.125, 0.225, 0.96)
-            self:SetBackdropBorderColor(0.38, 0.46, 0.64, 0.85)
-            self.label:SetTextColor(0.92, 0.95, 1.0)
+            self:SetBackdropColor(COL_CARD_HOVER[1], COL_CARD_HOVER[2], COL_CARD_HOVER[3], 0.98)
+            self:SetBackdropBorderColor(COL_GOLD_DIM[1], COL_GOLD_DIM[2], COL_GOLD_DIM[3], 0.95)
+            self.label:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
         end
     end)
     btn:SetScript("OnLeave", function(self)
@@ -198,7 +226,7 @@ local function CreateUnderlineTab(parent, width, height, text)
     local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     lbl:SetPoint("CENTER", 0, 2)
     lbl:SetText(text)
-    lbl:SetTextColor(0.62, 0.68, 0.78)
+    lbl:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
     btn.label = lbl
 
     local line = btn:CreateTexture(nil, "OVERLAY")
@@ -215,17 +243,17 @@ local function CreateUnderlineTab(parent, width, height, text)
         self._accent = acc
         if active then
             self.line:SetColorTexture(acc[1], acc[2], acc[3], 1.0)
-            self.label:SetTextColor(1.0, 0.98, 0.94)
+            self.label:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
         else
             self.line:SetColorTexture(0, 0, 0, 0)
-            self.label:SetTextColor(0.60, 0.66, 0.76)
+            self.label:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
         end
     end
 
     btn:SetScript("OnEnter", function(self)
         if not self._active then
-            self.label:SetTextColor(0.90, 0.93, 0.98)
-            self.line:SetColorTexture(0.45, 0.52, 0.65, 0.55)
+            self.label:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
+            self.line:SetColorTexture(COL_GOLD_DIM[1], COL_GOLD_DIM[2], COL_GOLD_DIM[3], 0.65)
         end
     end)
     btn:SetScript("OnLeave", function(self)
@@ -281,7 +309,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.12  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.13  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -296,7 +324,7 @@ closeBtn:SetScript("OnClick", function() frame:Hide() end)
 local optBox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 optBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -10)
 optBox:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -10, -10)
-optBox:SetHeight(156)
+optBox:SetHeight(194)
 ApplyBox(optBox, { 0.042, 0.064, 0.125, 0.96 }, { 0.24, 0.30, 0.44, 0.55 })
 
 local modeTitle = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -371,6 +399,176 @@ btnAbandonZone:SetScript("OnEnter", function(self)
     self.label:SetTextColor(1.0, 0.80, 0.78)
 end)
 btnAbandonZone:SetActiveStyle()
+
+-- Subtle hairline divider before "While you're here" radius slider
+local radDiv = optBox:CreateTexture(nil, "ARTWORK")
+radDiv:SetPoint("TOPLEFT", btnSafeMobs, "BOTTOMLEFT", 0, -7)
+radDiv:SetPoint("TOPRIGHT", btnAbandonZone, "BOTTOMRIGHT", 0, -7)
+radDiv:SetHeight(1)
+radDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
+
+-- Row 5: Live "While you're here" Radius Slider (60 - 500 yd) with Recommended Zone Band (240 - 340 yd)
+local radLabel = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+radLabel:SetPoint("TOPLEFT", radDiv, "BOTTOMLEFT", 1, -10)
+radLabel:SetText(isSpanish and "|cFF9AA4B2Radio 'Cerca':|r" or "|cFF9AA4B2Here radius:|r")
+
+local SLIDER_MIN, SLIDER_MAX, SLIDER_W = 60, 500, 210
+local radSlider = CreateFrame("Slider", "MagicMagnatHereRadiusSlider", optBox, "BackdropTemplate")
+radSlider:SetPoint("LEFT", radLabel, "RIGHT", 10, 0)
+radSlider:SetSize(SLIDER_W, 14)
+radSlider:SetOrientation("HORIZONTAL")
+radSlider:SetMinMaxValues(SLIDER_MIN, SLIDER_MAX)
+radSlider:SetValueStep(10)
+radSlider:SetObeyStepOnDrag(true)
+radSlider:EnableMouse(true)
+
+-- Modern rounded capsule track (recessed pill with rounded end-caps)
+local radTrack = CreateFrame("Frame", nil, radSlider)
+radTrack:SetPoint("LEFT", radSlider, "LEFT", 0, 0)
+radTrack:SetPoint("RIGHT", radSlider, "RIGHT", 0, 0)
+radTrack:SetHeight(6)
+
+local radTrackBg = radTrack:CreateTexture(nil, "BACKGROUND")
+radTrackBg:SetPoint("LEFT", radTrack, "LEFT", 3, 0)
+radTrackBg:SetPoint("RIGHT", radTrack, "RIGHT", -3, 0)
+radTrackBg:SetHeight(6)
+radTrackBg:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+radTrackBg:SetVertexColor(0.03, 0.04, 0.09, 0.92)
+
+local radCapL = radTrack:CreateTexture(nil, "BACKGROUND")
+radCapL:SetSize(6, 6)
+radCapL:SetPoint("LEFT", radTrack, "LEFT", 0, 0)
+radCapL:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+radCapL:SetVertexColor(0.03, 0.04, 0.09, 0.92)
+
+local radCapR = radTrack:CreateTexture(nil, "BACKGROUND")
+radCapR:SetSize(6, 6)
+radCapR:SetPoint("RIGHT", radTrack, "RIGHT", 0, 0)
+radCapR:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+radCapR:SetVertexColor(0.03, 0.04, 0.09, 0.92)
+
+-- Subtle top & bottom track rim for depth
+local radRimTop = radTrack:CreateTexture(nil, "BORDER")
+radRimTop:SetPoint("TOPLEFT", radTrack, "TOPLEFT", 3, 0)
+radRimTop:SetPoint("TOPRIGHT", radTrack, "TOPRIGHT", -3, 0)
+radRimTop:SetHeight(1)
+radRimTop:SetColorTexture(0.24, 0.30, 0.44, 0.45)
+
+local radRimBot = radTrack:CreateTexture(nil, "BORDER")
+radRimBot:SetPoint("BOTTOMLEFT", radTrack, "BOTTOMLEFT", 3, 0)
+radRimBot:SetPoint("BOTTOMRIGHT", radTrack, "BOTTOMRIGHT", -3, 0)
+radRimBot:SetHeight(1)
+radRimBot:SetColorTexture(0.24, 0.30, 0.44, 0.25)
+
+-- Active smooth gradient fill + rounded left cap up to thumb
+local radFillCap = radTrack:CreateTexture(nil, "ARTWORK")
+radFillCap:SetSize(6, 6)
+radFillCap:SetPoint("LEFT", radTrack, "LEFT", 0, 0)
+radFillCap:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+radFillCap:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.85)
+
+local radFill = radTrack:CreateTexture(nil, "ARTWORK")
+radFill:SetPoint("LEFT", radTrack, "LEFT", 3, 0)
+radFill:SetHeight(6)
+radFill:SetWidth(4)
+radFill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+radFill:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.85)
+
+-- Subtle "Recommended" band (240 - 340 yd) with delicate tick markers
+local recStartFrac = (240 - SLIDER_MIN) / (SLIDER_MAX - SLIDER_MIN)
+local recEndFrac   = (340 - SLIDER_MIN) / (SLIDER_MAX - SLIDER_MIN)
+local recBand = radTrack:CreateTexture(nil, "OVERLAY")
+recBand:SetPoint("LEFT", radTrack, "LEFT", math.floor(SLIDER_W * recStartFrac), 0)
+recBand:SetWidth(math.max(4, math.floor(SLIDER_W * (recEndFrac - recStartFrac))))
+recBand:SetHeight(2)
+recBand:SetColorTexture(0.30, 0.90, 0.60, 0.65)
+
+local recTickL = radTrack:CreateTexture(nil, "OVERLAY")
+recTickL:SetSize(1, 8)
+recTickL:SetPoint("CENTER", recBand, "LEFT", 0, 0)
+recTickL:SetColorTexture(0.30, 0.90, 0.60, 0.70)
+
+local recTickR = radTrack:CreateTexture(nil, "OVERLAY")
+recTickR:SetSize(1, 8)
+recTickR:SetPoint("CENTER", recBand, "RIGHT", 0, 0)
+recTickR:SetColorTexture(0.30, 0.90, 0.60, 0.70)
+
+-- Modern circular glowing thumb orb (with hover halo & bright inner core)
+local radThumb = radSlider:CreateTexture(nil, "OVERLAY")
+radThumb:SetSize(14, 14)
+radThumb:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+radThumb:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 1.0)
+radSlider:SetThumbTexture(radThumb)
+
+local radThumbHalo = radSlider:CreateTexture(nil, "ARTWORK")
+radThumbHalo:SetSize(22, 22)
+radThumbHalo:SetPoint("CENTER", radThumb, "CENTER", 0, 0)
+radThumbHalo:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+radThumbHalo:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.18)
+
+local radThumbCore = radSlider:CreateTexture(nil, "OVERLAY", nil, 2)
+radThumbCore:SetSize(6, 6)
+radThumbCore:SetPoint("CENTER", radThumb, "CENTER", 0, 0)
+radThumbCore:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+radThumbCore:SetVertexColor(1.0, 0.97, 0.88, 0.92)
+
+local radValText = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+radValText:SetPoint("LEFT", radSlider, "RIGHT", 10, 0)
+radValText:SetPoint("RIGHT", optBox, "RIGHT", -10, 0)
+radValText:SetJustifyH("RIGHT")
+
+local radSyncing = false
+local function UpdateRadiusVisuals(v)
+    v = math.floor(((tonumber(v) or 180) + 5) / 10) * 10
+    if v < SLIDER_MIN then v = SLIDER_MIN elseif v > SLIDER_MAX then v = SLIDER_MAX end
+    local frac = (v - SLIDER_MIN) / (SLIDER_MAX - SLIDER_MIN)
+    radFill:SetWidth(math.max(1, math.floor((SLIDER_W - 6) * frac)))
+    local tag
+    if v <= 140 then
+        tag = isSpanish and "|cFF8E9BB0(Corto)|r" or "|cFF8E9BB0(Short)|r"
+    elseif v <= 230 then
+        tag = isSpanish and "|cFFD0D8E4(Estandar)|r" or "|cFFD0D8E4(Default)|r"
+    elseif v <= 340 then
+        tag = isSpanish and "|cFF44DD88(Recomendado)|r" or "|cFF44DD88(Recommended)|r"
+    else
+        tag = isSpanish and "|cFFFFA844(Amplio)|r" or "|cFFFFA844(Wide)|r"
+    end
+    radValText:SetText(string.format("|cFF%s%d yd|r %s", RgbToHex(COL_GOLD), v, tag))
+end
+
+radSlider:SetScript("OnValueChanged", function(_, value)
+    local v = math.floor((value + 5) / 10) * 10
+    UpdateRadiusVisuals(v)
+    if not radSyncing and MM.ApplyWhileHereRadius then
+        MM.ApplyWhileHereRadius(v)
+    end
+end)
+
+radSlider:SetScript("OnEnter", function(self)
+    radThumbHalo:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.36)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFE8C258Radio de 'Mientras estas aqui' (Polestar)|r" or "|cFFE8C258'While you're here' Radius (Polestar)|r")
+    if isSpanish then
+        GameTooltip:AddLine("Ajusta en tiempo real a cuantas yardas detecta Polestar entregas, reparadores y objetivos cercanos (sin /reload).", 0.85, 0.85, 0.85, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("  |cFF8E9BB060-140 yd:|r Corto (solo muy cerca)", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("  |cFFD0D8E4150-230 yd:|r Estandar (180 por defecto)", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("  |cFF44DD88240-340 yd:|r Recomendado (cubre un pueblo entero)", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("  |cFFFFA844350-500 yd:|r Amplio (zonas grandes)", 0.85, 0.85, 0.85)
+    else
+        GameTooltip:AddLine("Live-adjusts how close Polestar detects nearby turn-ins, repair NPCs, and objectives (no /reload needed).", 0.85, 0.85, 0.85, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("  |cFF8E9BB060-140 yd:|r Short (very close only)", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("  |cFFD0D8E4150-230 yd:|r Default (180 default)", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("  |cFF44DD88240-340 yd:|r Recommended (covers a full town)", 0.85, 0.85, 0.85)
+        GameTooltip:AddLine("  |cFFFFA844350-500 yd:|r Wide (large areas)", 0.85, 0.85, 0.85)
+    end
+    GameTooltip:Show()
+end)
+radSlider:SetScript("OnLeave", function()
+    radThumbHalo:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.18)
+    GameTooltip:Hide()
+end)
 
 -- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill (Unified Polestar Gold/Blue)
 local currentTab = "radar" -- "radar" | "active"
@@ -499,7 +697,7 @@ local function GetOrCreateRow(index)
 
     row = CreateFrame("Button", nil, scrollChild, "BackdropTemplate")
     row:SetSize(428, 34)
-    ApplyBox(row, COL_CARD, { 0.16, 0.22, 0.34, 0.65 })
+    ApplyBox(row, COL_CARD, COL_BORDER_DIM)
 
     local contTag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     contTag:SetPoint("LEFT", row, "LEFT", 8, 0)
@@ -584,7 +782,7 @@ local function GetOrCreateRow(index)
     row:SetScript("OnLeave", function(self)
         local bg = self._isSame and COL_CARD_SAME or COL_CARD
         self:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
-        local br = self._isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
+        local br = self._isSame and { COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.48 } or COL_BORDER_DIM
         self:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
         GameTooltip:Hide()
     end)
@@ -709,7 +907,7 @@ local function GetOrCreateActiveRow(index)
 
     row = CreateFrame("Button", nil, scrollChild, "BackdropTemplate")
     row:SetSize(428, 36)
-    ApplyBox(row, COL_CARD, { 0.16, 0.22, 0.34, 0.65 })
+    ApplyBox(row, COL_CARD, COL_BORDER_DIM)
 
     local lvlTag = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     lvlTag:SetPoint("LEFT", row, "LEFT", 8, 0)
@@ -768,7 +966,7 @@ local function GetOrCreateActiveRow(index)
     end)
     row:SetScript("OnLeave", function(self)
         local bg = self._isDone and { 0.06, 0.14, 0.10, 0.92 } or COL_CARD
-        local br = self._isDone and { 0.27, 0.86, 0.55, 0.55 } or { 0.16, 0.22, 0.34, 0.65 }
+        local br = self._isDone and { 0.27, 0.86, 0.55, 0.55 } or COL_BORDER_DIM
         self:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
         self:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
         GameTooltip:Hide()
@@ -800,6 +998,13 @@ local function RefreshUI()
     btnSafeMobs:SetActiveStyle(cfg.safeMobs, COL_GOLD)
     btnNav3D:SetActiveStyle(cfg.nav3D, COL_GOLD)
     btnHideArrow:SetActiveStyle(cfg.hidePolestarArrow, COL_GOLD)
+    if MM.GetWhileHereRadius then
+        local curRad = MM.GetWhileHereRadius()
+        radSyncing = true
+        radSlider:SetValue(curRad)
+        UpdateRadiusVisuals(curRad)
+        radSyncing = false
+    end
 
     -- Update Sort Mode pill (Unified Polestar Gold / Blue)
     if cfg.sameContFirst then
@@ -861,7 +1066,7 @@ local function RefreshUI()
             row._isSame = isSame
             row._meta = m
             local bg = isSame and COL_CARD_SAME or COL_CARD
-            local br = isSame and { 0.91, 0.76, 0.34, 0.45 } or { 0.16, 0.22, 0.34, 0.65 }
+            local br = isSame and { COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.48 } or COL_BORDER_DIM
             row:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
             row:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
 
@@ -936,7 +1141,7 @@ local function RefreshUI()
                 row._qData = q
                 row._isDone = q.isComplete
                 local bg = q.isComplete and { 0.06, 0.14, 0.10, 0.92 } or COL_CARD
-                local br = q.isComplete and { 0.27, 0.86, 0.55, 0.55 } or { 0.16, 0.22, 0.34, 0.65 }
+                local br = q.isComplete and { 0.27, 0.86, 0.55, 0.55 } or COL_BORDER_DIM
                 row:SetBackdropColor(bg[1], bg[2], bg[3], bg[4])
                 row:SetBackdropBorderColor(br[1], br[2], br[3], br[4])
 
@@ -1565,8 +1770,152 @@ end
 
 local uiInit = CreateFrame("Frame")
 uiInit:RegisterEvent("PLAYER_LOGIN")
+
+-- =============================================================================
+-- Live Polestar Theme & Font Auto-Sync (100% Standalone, Zero Polestar Edits!)
+-- Automatically mirrors Polestar's active skin (Hearth, Halo, Polestar, Classic,
+-- Forever, Class Color, Custom Accent, EllesmereUI) & font live with no /reload.
+-- =============================================================================
+local function ApplyFontRecursive(obj, fontPath)
+    if not obj or not fontPath then return end
+    if obj.GetRegions then
+        for _, reg in ipairs({ obj:GetRegions() }) do
+            if reg and reg:IsObjectType("FontString") and reg.GetFont and reg.SetFont then
+                local curFont, size, flags = reg:GetFont()
+                if size and size > 0 and curFont ~= fontPath then
+                    pcall(reg.SetFont, reg, fontPath, size, flags or "")
+                end
+            end
+        end
+    end
+    if obj.GetChildren then
+        for _, child in ipairs({ obj:GetChildren() }) do
+            ApplyFontRecursive(child, fontPath)
+        end
+    end
+end
+
+local function ApplyPolestarThemeToUI()
+    local T = Polestar and Polestar.Theme
+    if not (T and T.Palette) then return end
+    local ok, pal = pcall(T.Palette)
+    if not ok or type(pal) ~= "table" then return end
+
+    local bg = pal.bg or { 0.035, 0.055, 0.110, 0.96 }
+    local bgR, bgG, bgB = bg[1] or 0.04, bg[2] or 0.06, bg[3] or 0.11
+    local bgA = math.max(0.92, bg[4] or 0.95)
+    SetCol(COL_BG_DARK, bgR, bgG, bgB, bgA)
+
+    -- Header surface (use sky when opaque, else darkened panel/bg)
+    local sky = pal.sky
+    if sky and (sky[4] or 1) >= 0.45 then
+        local hr, hg, hb = BlendOver(sky, bg, 0.98)
+        SetCol(COL_HEADER, hr, hg, hb, 0.98)
+    else
+        local panel = pal.panel or bg
+        SetCol(COL_HEADER, (panel[1] or bgR) * 0.82, (panel[2] or bgG) * 0.82, (panel[3] or bgB) * 0.82, 0.98)
+    end
+
+    -- Cards, hover, same-continent & buttons
+    local cardR, cardG, cardB = BlendOver(pal.panelAlt or pal.panel or bg, bg, 0.92)
+    SetCol(COL_CARD, cardR, cardG, cardB, 0.92)
+
+    local acc = pal.accent or { 0.91, 0.76, 0.34, 1 }
+    local accR, accG, accB = acc[1] or 0.91, acc[2] or 0.76, acc[3] or 0.34
+    SetCol(COL_GOLD, accR, accG, accB, 1.0)
+    SetCol(COL_GOLD_DIM, accR * 0.65, accG * 0.65, accB * 0.65, 0.88)
+
+    local hovR, hovG, hovB = BlendOver(pal.hover or { 1, 1, 1, 0.09 }, COL_CARD, 0.98)
+    SetCol(COL_CARD_HOVER, math.min(1, hovR + accR * 0.06), math.min(1, hovG + accG * 0.06), math.min(1, hovB + accB * 0.06), 0.98)
+    SetCol(COL_CARD_SAME, math.min(1, cardR + accR * 0.07), math.min(1, cardG + accG * 0.07), math.min(1, cardB + accB * 0.07), 0.95)
+
+    SetCol(COL_BTN_OFF, cardR * 0.88, cardG * 0.88, cardB * 0.88, 0.96)
+    SetCol(COL_BTN_ON, accR * 0.24, accG * 0.24, accB * 0.24, 1.0)
+
+    local link = pal.link or pal.skipped or { 0.275, 0.863, 0.784, 1 }
+    SetCol(COL_TEAL, link[1] or 0.275, link[2] or 0.863, link[3] or 0.784, 1.0)
+
+    local brd = pal.border or { 0.22, 0.27, 0.39, 0.7 }
+    local brdR, brdG, brdB = BlendOver(brd, bg, 0.75)
+    SetCol(COL_BORDER_DIM, math.min(1, brdR + 0.10), math.min(1, brdG + 0.10), math.min(1, brdB + 0.10), 0.78)
+
+    local txt = pal.text or { 0.94, 0.95, 0.96, 1 }
+    local dim = pal.textDim or pal.textMuted or { 0.62, 0.68, 0.78, 1 }
+    SetCol(COL_TEXT_MAIN, txt[1] or 0.94, txt[2] or 0.95, txt[3] or 0.96, 1.0)
+    SetCol(COL_TEXT_DIM, dim[1] or 0.62, dim[2] or 0.68, dim[3] or 0.78, 1.0)
+
+    -- Repaint main window & containers
+    frame:SetBackdropColor(COL_BG_DARK[1], COL_BG_DARK[2], COL_BG_DARK[3], COL_BG_DARK[4])
+    frame:SetBackdropBorderColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.85)
+
+    header:SetBackdropColor(COL_HEADER[1], COL_HEADER[2], COL_HEADER[3], COL_HEADER[4])
+    header:SetBackdropBorderColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.45)
+
+    local optR, optG, optB = BlendOver(pal.panel or bg, bg, 0.96)
+    optBox:SetBackdropColor(optR, optG, optB, 0.96)
+    optBox:SetBackdropBorderColor(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.65)
+
+    actDiv:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.40)
+    radDiv:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.40)
+
+    local trkR, trkG, trkB = bgR * 0.62, bgG * 0.62, bgB * 0.62
+    radTrackBg:SetVertexColor(trkR, trkG, trkB, 0.94)
+    radCapL:SetVertexColor(trkR, trkG, trkB, 0.94)
+    radCapR:SetVertexColor(trkR, trkG, trkB, 0.94)
+    radRimTop:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.50)
+    radRimBot:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.25)
+    radFillCap:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.85)
+    radFill:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.85)
+    radThumb:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 1.0)
+    radThumbHalo:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.18)
+
+    scrollBg:SetBackdropColor(bgR * 0.78, bgG * 0.78, bgB * 0.78, 0.96)
+    scrollBg:SetBackdropBorderColor(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.75)
+
+    -- Repaint header & section text in active theme colors
+    local accHex  = RgbToHex(COL_GOLD)
+    local linkHex = RgbToHex(COL_TEAL)
+    local dimHex  = RgbToHex(COL_TEXT_DIM)
+
+    titleText:SetText("|cFF" .. accHex .. "MAGIC MAGNAT|r")
+    subText:SetText("|cFF" .. linkHex .. "IN-SITE GUIDE|r  |cFF" .. dimHex .. "v1.5.13  -  Polestar Edition|r")
+    playerBadge:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
+    modeTitle:SetText(isSpanish and ("|cFF" .. dimHex .. "FILTRO DE DIFICULTAD|r") or ("|cFF" .. dimHex .. "QUEST DIFFICULTY|r"))
+    radLabel:SetText(isSpanish and ("|cFF" .. dimHex .. "Radio 'Cerca':|r") or ("|cFF" .. dimHex .. "Here radius:|r"))
+    footerText:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
+
+    closeBtn:SetActiveStyle(false, COL_GOLD)
+    btnOpenCur:SetActiveStyle(true, COL_GOLD)
+    if btnRefresh and btnRefresh.SetActiveStyle then
+        btnRefresh:SetActiveStyle(false, COL_GOLD)
+    end
+    if _G.MagicMagnatQuestHintFrame then
+        _G.MagicMagnatQuestHintFrame:SetBackdropColor(COL_BG_DARK[1], COL_BG_DARK[2], COL_BG_DARK[3], COL_BG_DARK[4])
+        _G.MagicMagnatQuestHintFrame:SetBackdropBorderColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.85)
+    end
+
+    -- Sync Polestar's active font family cleanly across all FontStrings
+    if T.FontSpec then
+        local okF, fontPath = pcall(T.FontSpec, "body")
+        if okF and type(fontPath) == "string" and fontPath ~= "" then
+            ApplyFontRecursive(frame, fontPath)
+            if _G.MagicMagnatQuestHintFrame then
+                ApplyFontRecursive(_G.MagicMagnatQuestHintFrame, fontPath)
+            end
+        end
+    end
+
+    if RefreshUI then RefreshUI() end
+end
+
+if Polestar and Polestar.Theme and Polestar.Theme.OnChanged then
+    pcall(Polestar.Theme.OnChanged, ApplyPolestarThemeToUI)
+end
+
 uiInit:SetScript("OnEvent", function()
     InitMinimapButton()
+    ApplyPolestarThemeToUI()
+    C_Timer.After(0.5, ApplyPolestarThemeToUI)
 end)
 
 -- =============================================================================

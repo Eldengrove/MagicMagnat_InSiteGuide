@@ -4,6 +4,20 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.13] - 2026-12-09
+
+### Added
+- **Live Polestar Theme & Font Auto-Sync:**
+  - Magic Magnat now automatically mirrors your active Polestar skin, colors, and font in real time (Hearth, Polestar, Halo, Classic, Forever, Class Color, Custom Accent, and EllesmereUI) — switching themes in Polestar updates `/mg` instantly with no `/reload` required.
+- **Live "While You're Here" Radius Slider (`60–500 yd`):**
+  - Added a sleek, modern rounded slider right inside `/mg` to live-adjust how close Polestar detects nearby turn-ins, repair NPCs, and objectives without needing `/reload`.
+  - Features a highlighted **Recommended (`240–340 yd`)** town zone directly on the slider track plus dynamic labels (*Short*, *Default*, *Recommended*, *Wide*).
+
+### Improved
+- **Combat Safety:** 3D Navigation and radius adjustments now wait safely until combat ends if toggled mid-fight, preventing any combat action-blocked warnings.
+
+---
+
 ## [1.5.12] - 2026-12-08
 
 ### Fixed
