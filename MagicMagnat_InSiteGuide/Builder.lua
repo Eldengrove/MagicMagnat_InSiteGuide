@@ -287,14 +287,19 @@ local function FilterSpotsByLevel(packedStr, playerLvl, mode)
     return table.concat(kept, ";"), firstX, firstY
 end
 
-local function CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
+local function CloneGoal(goal, includeElites, playerLvl, mode, safeMobs, onQuest)
     local copy = {}
     for k, v in pairs(goal) do
         copy[k] = v
     end
-    -- When player explicitly enables Elite/Optional quests, clear `optional` so Polestar guides them
-    if includeElites and copy.optional then
+    -- When player explicitly enables Elite/Optional quests OR already has the quest in their log,
+    -- clear `optional` and `group` (except `near` warnings) so Polestar never skips its kill/collect
+    -- step and sends the player to an incomplete turn-in.
+    if (includeElites or onQuest) and copy.optional then
         copy.optional = nil
+    end
+    if (includeElites or onQuest) and type(copy.group) == "table" and not copy.group.near then
+        copy.group = nil
     end
     -- Level-aware spawn-spot filter (only on our cloned copy; zero Polestar core changes!)
     if safeMobs and playerLvl and type(copy.spotsPacked) == "string" then
@@ -376,7 +381,7 @@ local function BuildFilteredSteps(allSteps, questLevels, playerLvl, mode, includ
                 local eliteAllowed = (not isOptOrElite) or includeElites or onQuest
                 if eliteAllowed and (onQuest or IsQuestInMode(ql, playerLvl, mode)) then
                     keptQuestGoals = keptQuestGoals + 1
-                    keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs)
+                    keptGoals[#keptGoals + 1] = CloneGoal(goal, includeElites, playerLvl, mode, safeMobs, onQuest)
                 end
             end
         end
