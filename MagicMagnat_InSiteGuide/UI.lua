@@ -124,7 +124,7 @@ local function CreateSegmentButton(parent, width, height, text)
     local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     lbl:SetPoint("CENTER", 0, -1)
     lbl:SetText(text)
-    lbl:SetTextColor(0.68, 0.74, 0.84)
+    lbl:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
     btn.label = lbl
     btn._active = false
 
@@ -133,20 +133,25 @@ local function CreateSegmentButton(parent, width, height, text)
         local acc = accentColor or COL_GOLD
         self._accent = acc
         if active then
-            self.bg:SetColorTexture(acc[1] * 0.22, acc[2] * 0.22, acc[3] * 0.22, 0.92)
+            self.bg:SetColorTexture(
+                COL_BTN_OFF[1] * 0.55 + acc[1] * 0.24,
+                COL_BTN_OFF[2] * 0.55 + acc[2] * 0.24,
+                COL_BTN_OFF[3] * 0.55 + acc[3] * 0.24,
+                0.96
+            )
             self.topBar:SetColorTexture(acc[1], acc[2], acc[3], 1.0)
             self.label:SetTextColor(acc[1], acc[2], acc[3])
         else
             self.bg:SetColorTexture(0, 0, 0, 0)
             self.topBar:SetColorTexture(0, 0, 0, 0)
-            self.label:SetTextColor(0.66, 0.72, 0.82)
+            self.label:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
         end
     end
 
     btn:SetScript("OnEnter", function(self)
         if not self._active then
-            self.bg:SetColorTexture(0.14, 0.20, 0.34, 0.55)
-            self.label:SetTextColor(0.95, 0.97, 1.0)
+            self.bg:SetColorTexture(COL_CARD_HOVER[1], COL_CARD_HOVER[2], COL_CARD_HOVER[3], 0.65)
+            self.label:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
         end
     end)
     btn:SetScript("OnLeave", function(self)
@@ -265,7 +270,7 @@ end
 
 -- Main Window
 local frame = CreateFrame("Frame", "MagicMagnatUIFrame", UIParent, "BackdropTemplate")
-frame:SetSize(490, 548)
+frame:SetSize(490, 564)
 frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
 frame:SetFrameStrata("DIALOG")
 frame:SetClampedToScreen(true)
@@ -309,7 +314,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.13  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.14  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -320,96 +325,109 @@ local closeBtn = CreatePillButton(header, 24, 24, "X")
 closeBtn:SetPoint("RIGHT", header, "RIGHT", -10, 0)
 closeBtn:SetScript("OnClick", function() frame:Hide() end)
 
--- Cosmic Control Deck (100% Unified Polestar Palette: Cosmic Blue = OFF, Champagne Gold = ON)
+-- Cosmic Control Deck (100% Unified Polestar Palette: Auto-Synced Theme)
 local optBox = CreateFrame("Frame", nil, frame, "BackdropTemplate")
 optBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -10)
 optBox:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -10, -10)
-optBox:SetHeight(194)
+optBox:SetHeight(210)
 ApplyBox(optBox, { 0.042, 0.064, 0.125, 0.96 }, { 0.24, 0.30, 0.44, 0.55 })
 
+-- Section 1: Quest Filters (Mutually-Exclusive Segmented Control + 3 Behavior Toggles)
 local modeTitle = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-modeTitle:SetPoint("TOPLEFT", optBox, "TOPLEFT", 11, -8)
-modeTitle:SetText(isSpanish and "|cFF8E9BB0FILTRO DE DIFICULTAD|r" or "|cFF8E9BB0QUEST DIFFICULTY|r")
+modeTitle:SetPoint("TOPLEFT", optBox, "TOPLEFT", 11, -7)
+modeTitle:SetText(isSpanish and "|cFF8E9BB0FILTRO DE MISIONES|r" or "|cFF8E9BB0QUEST FILTERS|r")
 
--- Row 1: 3 Uniform Medium Difficulty Buttons (146 x 24)
-local btnModeNormal = CreateLedToggle(optBox, 146, 24, isSpanish and "Verdes + Amarillas" or "Green + Yellow")
-btnModeNormal:SetPoint("TOPLEFT", optBox, "TOPLEFT", 10, -24)
+local modeTrack = CreateFrame("Frame", nil, optBox, "BackdropTemplate")
+modeTrack:SetPoint("TOPLEFT", optBox, "TOPLEFT", 10, -21)
+modeTrack:SetSize(448, 24)
+ApplyBox(modeTrack, { 0.025, 0.038, 0.080, 0.95 }, COL_BORDER_DIM)
+
+local btnModeNormal = CreateSegmentButton(modeTrack, 148, 22, isSpanish and "Verdes + Amarillas" or "Green + Yellow")
+btnModeNormal:SetPoint("LEFT", modeTrack, "LEFT", 1, 0)
 btnModeNormal._accent = COL_GOLD
 
-local btnModeOrange = CreateLedToggle(optBox, 146, 24, isSpanish and "+ Naranjas (+4)" or "+ Orange (+4)")
-btnModeOrange:SetPoint("LEFT", btnModeNormal, "RIGHT", 5, 0)
+local modeSep1 = modeTrack:CreateTexture(nil, "ARTWORK")
+modeSep1:SetPoint("LEFT", btnModeNormal, "RIGHT", 0, 0)
+modeSep1:SetSize(1, 16)
+modeSep1:SetColorTexture(0.24, 0.30, 0.44, 0.45)
+
+local btnModeOrange = CreateSegmentButton(modeTrack, 148, 22, isSpanish and "+ Naranjas (+4)" or "+ Orange (+4)")
+btnModeOrange:SetPoint("LEFT", modeSep1, "RIGHT", 0, 0)
 btnModeOrange._accent = COL_GOLD
 
-local btnModeAll = CreateLedToggle(optBox, 146, 24, isSpanish and "Completista (+Grises)" or "All (+Grey)")
-btnModeAll:SetPoint("LEFT", btnModeOrange, "RIGHT", 5, 0)
+local modeSep2 = modeTrack:CreateTexture(nil, "ARTWORK")
+modeSep2:SetPoint("LEFT", btnModeOrange, "RIGHT", 0, 0)
+modeSep2:SetSize(1, 16)
+modeSep2:SetColorTexture(0.24, 0.30, 0.44, 0.45)
+
+local btnModeAll = CreateSegmentButton(modeTrack, 148, 22, isSpanish and "Completista (+Grises)" or "All (+Grey)")
+btnModeAll:SetPoint("LEFT", modeSep2, "RIGHT", 0, 0)
 btnModeAll._accent = COL_GOLD
 
--- Row 2: 3 Uniform Medium Toggle Buttons (146 x 24)
-local btnAuto = CreateLedToggle(optBox, 146, 24, isSpanish and "Auto-abrir zona" or "Auto-open zone")
-btnAuto:SetPoint("TOPLEFT", btnModeNormal, "BOTTOMLEFT", 0, -8)
-btnAuto._accent = COL_GOLD
-
-local btnAutoHere = CreateLedToggle(optBox, 146, 24, isSpanish and "Flecha cerca" or "Here arrow")
-btnAutoHere:SetPoint("LEFT", btnAuto, "RIGHT", 5, 0)
-btnAutoHere._accent = COL_GOLD
-
-local btnElites = CreateLedToggle(optBox, 146, 24, "Opt / Elites")
-btnElites:SetPoint("LEFT", btnAutoHere, "RIGHT", 5, 0)
+-- Row 2: 3 Compact Quest/Guide Filter Toggles (146 x 22, gap 5)
+local btnElites = CreateLedToggle(optBox, 146, 22, "Opt / Elites")
+btnElites:SetPoint("TOPLEFT", modeTrack, "BOTTOMLEFT", 0, -5)
 btnElites._accent = COL_GOLD
 
--- Subtle hairline divider before actions
-local actDiv = optBox:CreateTexture(nil, "ARTWORK")
-actDiv:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -6)
-actDiv:SetPoint("TOPRIGHT", btnElites, "BOTTOMRIGHT", 0, -6)
-actDiv:SetHeight(1)
-actDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
-
--- Row 3: Primary Action + 3D Navigation Toggles
-local btnOpenCur = CreatePillButton(optBox, 146, 24, isSpanish and "Abrir guia actual" or "Open current guide")
-btnOpenCur:SetPoint("TOPLEFT", btnAuto, "BOTTOMLEFT", 0, -12)
-btnOpenCur._accent = COL_GOLD
-btnOpenCur:SetActiveStyle(true, COL_GOLD)
-
-local btnNav3D = CreateLedToggle(optBox, 146, 24, isSpanish and "Navegacion 3D" or "3D Navigation")
-btnNav3D:SetPoint("LEFT", btnOpenCur, "RIGHT", 5, 0)
-btnNav3D._accent = COL_GOLD
-
-local btnHideArrow = CreateLedToggle(optBox, 146, 24, isSpanish and "Ocultar flecha" or "Hide arrow")
-btnHideArrow:SetPoint("LEFT", btnNav3D, "RIGHT", 5, 0)
-btnHideArrow._accent = COL_GOLD
-
--- Row 4: My-level mobs (left) + isolated Abandon zone button (bottom-right, separated by an empty slot)
-local btnSafeMobs = CreateLedToggle(optBox, 146, 24, isSpanish and "Mobs de mi nivel" or "My-level mobs")
-btnSafeMobs:SetPoint("TOPLEFT", btnOpenCur, "BOTTOMLEFT", 0, -8)
+local btnSafeMobs = CreateLedToggle(optBox, 146, 22, isSpanish and "Mobs de mi nivel" or "My-level mobs")
+btnSafeMobs:SetPoint("LEFT", btnElites, "RIGHT", 5, 0)
 btnSafeMobs._accent = COL_GOLD
 
-local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
-local btnAbandonZone = CreatePillButton(optBox, 146, 24, isSpanish and "Abandonar zona" or "Abandon zone")
-btnAbandonZone:SetPoint("TOPRIGHT", btnHideArrow, "BOTTOMRIGHT", 0, -8)
-btnAbandonZone._accent = COL_DANGER
-btnAbandonZone.SetActiveStyle = function(self)
-    self._active = false
-    self:SetBackdropColor(0.14, 0.05, 0.06, 0.92)
-    self:SetBackdropBorderColor(0.62, 0.24, 0.24, 0.78)
-    self.label:SetTextColor(0.92, 0.58, 0.56)
+local btnAuto = CreateLedToggle(optBox, 146, 22, isSpanish and "Auto-abrir zona" or "Auto-open zone")
+btnAuto:SetPoint("LEFT", btnSafeMobs, "RIGHT", 5, 0)
+btnAuto._accent = COL_GOLD
+
+-- Subtle hairline divider before Navigation & HUD
+local navDiv = optBox:CreateTexture(nil, "ARTWORK")
+navDiv:SetPoint("TOPLEFT", btnElites, "BOTTOMLEFT", 0, -6)
+navDiv:SetPoint("TOPRIGHT", btnAuto, "BOTTOMRIGHT", 0, -6)
+navDiv:SetHeight(1)
+navDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
+
+-- Section 2: Navigation & HUD (Balanced 2x2 Grid + Live Radius Slider)
+local navTitle = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+navTitle:SetPoint("TOPLEFT", navDiv, "BOTTOMLEFT", 1, -5)
+navTitle:SetText(isSpanish and "|cFF8E9BB0NAVEGACION E INTERFAZ|r" or "|cFF8E9BB0NAVIGATION & HUD|r")
+
+-- Row 3a: Navigation Pair (221 x 22, gap 6)
+local btnNav3D = CreateLedToggle(optBox, 221, 22, isSpanish and "Navegacion 3D" or "3D Navigation")
+btnNav3D:SetPoint("TOPLEFT", navDiv, "BOTTOMLEFT", 0, -19)
+btnNav3D._accent = COL_GOLD
+
+local btnAutoHere = CreateLedToggle(optBox, 221, 22, isSpanish and "Auto-flecha 'Cerca'" or "Auto-aim 'Here'")
+btnAutoHere:SetPoint("LEFT", btnNav3D, "RIGHT", 6, 0)
+btnAutoHere._accent = COL_GOLD
+
+-- Row 3b: HUD Visibility Pair (221 x 22, gap 6)
+local btnHideArrow = CreateLedToggle(optBox, 221, 22, isSpanish and "Ocultar flecha Polestar" or "Hide Polestar arrow")
+btnHideArrow:SetPoint("TOPLEFT", btnNav3D, "BOTTOMLEFT", 0, -5)
+btnHideArrow._accent = COL_GOLD
+
+local COL_WARN = { 0.96, 0.68, 0.22, 1.00 }
+local btnHideTracker = CreateLedToggle(optBox, 221, 22, isSpanish and "Ocultar rastreador Blizz" or "Hide Blizz tracker")
+btnHideTracker:SetPoint("LEFT", btnHideArrow, "RIGHT", 6, 0)
+btnHideTracker._accent = COL_GOLD
+
+local function ApplyHideTrackerVisual(active, hasConflict)
+    btnHideTracker._conflict = hasConflict and true or false
+    if hasConflict then
+        btnHideTracker:SetActiveStyle(false, COL_WARN)
+        btnHideTracker:SetBackdropBorderColor(COL_WARN[1], COL_WARN[2], COL_WARN[3], 0.58)
+        btnHideTracker.led:SetColorTexture(COL_WARN[1], COL_WARN[2], COL_WARN[3], 0.95)
+    else
+        btnHideTracker:SetActiveStyle(active, COL_GOLD)
+    end
 end
-btnAbandonZone:SetScript("OnEnter", function(self)
-    self:SetBackdropColor(0.28, 0.08, 0.09, 0.98)
-    self:SetBackdropBorderColor(COL_DANGER[1], COL_DANGER[2], COL_DANGER[3], 1.0)
-    self.label:SetTextColor(1.0, 0.80, 0.78)
+
+btnHideTracker:HookScript("OnLeave", function(self)
+    if self._conflict then
+        ApplyHideTrackerVisual(false, true)
+    end
 end)
-btnAbandonZone:SetActiveStyle()
 
--- Subtle hairline divider before "While you're here" radius slider
-local radDiv = optBox:CreateTexture(nil, "ARTWORK")
-radDiv:SetPoint("TOPLEFT", btnSafeMobs, "BOTTOMLEFT", 0, -7)
-radDiv:SetPoint("TOPRIGHT", btnAbandonZone, "BOTTOMRIGHT", 0, -7)
-radDiv:SetHeight(1)
-radDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
-
--- Row 5: Live "While you're here" Radius Slider (60 - 500 yd) with Recommended Zone Band (240 - 340 yd)
+-- Row 4: Live "While you're here" Radius Slider (60 - 500 yd) with Recommended Zone Band (240 - 340 yd)
 local radLabel = optBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-radLabel:SetPoint("TOPLEFT", radDiv, "BOTTOMLEFT", 1, -10)
+radLabel:SetPoint("TOPLEFT", btnHideArrow, "BOTTOMLEFT", 1, -8)
 radLabel:SetText(isSpanish and "|cFF9AA4B2Radio 'Cerca':|r" or "|cFF9AA4B2Here radius:|r")
 
 local SLIDER_MIN, SLIDER_MAX, SLIDER_W = 60, 500, 210
@@ -569,6 +587,36 @@ radSlider:SetScript("OnLeave", function()
     radThumbHalo:SetVertexColor(COL_GOLD[1], COL_GOLD[2], COL_GOLD[3], 0.18)
     GameTooltip:Hide()
 end)
+
+-- Subtle hairline divider before Primary / Destructive Actions
+local actDiv = optBox:CreateTexture(nil, "ARTWORK")
+actDiv:SetPoint("TOPLEFT", btnHideArrow, "BOTTOMLEFT", 0, -26)
+actDiv:SetPoint("TOPRIGHT", btnHideTracker, "BOTTOMRIGHT", 0, -26)
+actDiv:SetHeight(1)
+actDiv:SetColorTexture(0.24, 0.30, 0.44, 0.35)
+
+-- Row 5: Primary Action (left) + safely isolated Destructive Action (right)
+local btnOpenCur = CreatePillButton(optBox, 221, 24, isSpanish and "Abrir guia de esta zona" or "Open current zone guide")
+btnOpenCur:SetPoint("TOPLEFT", actDiv, "BOTTOMLEFT", 0, -6)
+btnOpenCur._accent = COL_GOLD
+btnOpenCur:SetActiveStyle(true, COL_GOLD)
+
+local COL_DANGER = { 0.92, 0.36, 0.32, 1.00 }
+local btnAbandonZone = CreatePillButton(optBox, 146, 24, isSpanish and "Abandonar zona" or "Abandon zone")
+btnAbandonZone:SetPoint("TOPRIGHT", actDiv, "BOTTOMRIGHT", 0, -6)
+btnAbandonZone._accent = COL_DANGER
+btnAbandonZone.SetActiveStyle = function(self)
+    self._active = false
+    self:SetBackdropColor(0.14, 0.05, 0.06, 0.92)
+    self:SetBackdropBorderColor(0.62, 0.24, 0.24, 0.78)
+    self.label:SetTextColor(0.92, 0.58, 0.56)
+end
+btnAbandonZone:SetScript("OnEnter", function(self)
+    self:SetBackdropColor(0.28, 0.08, 0.09, 0.98)
+    self:SetBackdropBorderColor(COL_DANGER[1], COL_DANGER[2], COL_DANGER[3], 1.0)
+    self.label:SetTextColor(1.0, 0.80, 0.78)
+end)
+btnAbandonZone:SetActiveStyle()
 
 -- Polestar-Style Underline Tabs Row + Sort / Turn-In Pill (Unified Polestar Gold/Blue)
 local currentTab = "radar" -- "radar" | "active"
@@ -998,6 +1046,8 @@ local function RefreshUI()
     btnSafeMobs:SetActiveStyle(cfg.safeMobs, COL_GOLD)
     btnNav3D:SetActiveStyle(cfg.nav3D, COL_GOLD)
     btnHideArrow:SetActiveStyle(cfg.hidePolestarArrow, COL_GOLD)
+    local trackerConflict = MM.GetBlizzTrackerConflict and MM.GetBlizzTrackerConflict() or nil
+    ApplyHideTrackerVisual(cfg.hideBlizzTracker, trackerConflict ~= nil)
     if MM.GetWhileHereRadius then
         local curRad = MM.GetWhileHereRadius()
         radSyncing = true
@@ -1327,6 +1377,56 @@ btnHideArrow:HookScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 btnHideArrow:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+end)
+
+StaticPopupDialogs["MAGICMAGNAT_TRACKER_CONFLICT"] = {
+    text = isSpanish
+        and "El rastreador de misiones de Blizzard ya esta gestionado por |cFFFFD040%s|r.\n\n%s\n\nDesactiva primero esa opcion alli para evitar conflictos y poder usar el boton de Magic Magnat."
+        or  "Blizzard's quest tracker is already managed by |cFFFFD040%s|r.\n\n%s\n\nPlease disable that option there first to avoid conflicts before using Magic Magnat's toggle.",
+    button1 = isSpanish and "Entendido" or "Got it",
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+btnHideTracker:SetScript("OnClick", function()
+    local conflictName, conflictEs, conflictEn = MM.GetBlizzTrackerConflict and MM.GetBlizzTrackerConflict()
+    if conflictName then
+        local detail = isSpanish and conflictEs or conflictEn
+        StaticPopup_Show("MAGICMAGNAT_TRACKER_CONFLICT", conflictName, detail)
+        RefreshUI()
+        return
+    end
+    local cfg = MM.GetSettings()
+    cfg.hideBlizzTracker = not cfg.hideBlizzTracker
+    if MM.ApplyHideBlizzTracker then MM.ApplyHideBlizzTracker(not cfg.hideBlizzTracker) end
+    RefreshUI()
+end)
+
+btnHideTracker:HookScript("OnEnter", function(self)
+    local conflictName, conflictEs, conflictEn = MM.GetBlizzTrackerConflict and MM.GetBlizzTrackerConflict()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(isSpanish and "|cFFE8C258Ocultar rastreador de Blizzard|r" or "|cFFE8C258Hide Blizzard Quest Tracker|r")
+    if conflictName then
+        GameTooltip:AddLine(string.format(
+            isSpanish and "|cFFFFAA33Gestionado actualmente por: %s|r" or "|cFFFFAA33Currently managed by: %s|r",
+            conflictName
+        ))
+        GameTooltip:AddLine(isSpanish and conflictEs or conflictEn, 0.90, 0.85, 0.72, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(isSpanish
+            and "Desactivalo primero en ese addon para usar esta opcion sin conflictos."
+            or  "Disable it in that addon first to use this toggle without conflicts.", 0.75, 0.82, 0.92, true)
+    else
+        GameTooltip:AddLine(isSpanish
+            and "Oculta o vuelve a mostrar el rastreador de misiones de Blizzard en el lado derecho (compatible en combate).\n100% opcional e independiente de Polestar."
+            or  "Independently hides or restores Blizzard's right-side quest tracker (combat-safe).\n100% optional and standalone from Polestar.", 0.85, 0.85, 0.85, true)
+    end
+    GameTooltip:Show()
+end)
+btnHideTracker:HookScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 
@@ -1855,8 +1955,13 @@ local function ApplyPolestarThemeToUI()
     optBox:SetBackdropColor(optR, optG, optB, 0.96)
     optBox:SetBackdropBorderColor(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.65)
 
+    modeTrack:SetBackdropColor(bgR * 0.68, bgG * 0.68, bgB * 0.68, 0.96)
+    modeTrack:SetBackdropBorderColor(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.72)
+    modeSep1:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.45)
+    modeSep2:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.45)
+
+    navDiv:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.40)
     actDiv:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.40)
-    radDiv:SetColorTexture(COL_BORDER_DIM[1], COL_BORDER_DIM[2], COL_BORDER_DIM[3], 0.40)
 
     local trkR, trkG, trkB = bgR * 0.62, bgG * 0.62, bgB * 0.62
     radTrackBg:SetVertexColor(trkR, trkG, trkB, 0.94)
@@ -1878,9 +1983,10 @@ local function ApplyPolestarThemeToUI()
     local dimHex  = RgbToHex(COL_TEXT_DIM)
 
     titleText:SetText("|cFF" .. accHex .. "MAGIC MAGNAT|r")
-    subText:SetText("|cFF" .. linkHex .. "IN-SITE GUIDE|r  |cFF" .. dimHex .. "v1.5.13  -  Polestar Edition|r")
+    subText:SetText("|cFF" .. linkHex .. "IN-SITE GUIDE|r  |cFF" .. dimHex .. "v1.5.14  -  Polestar Edition|r")
     playerBadge:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
-    modeTitle:SetText(isSpanish and ("|cFF" .. dimHex .. "FILTRO DE DIFICULTAD|r") or ("|cFF" .. dimHex .. "QUEST DIFFICULTY|r"))
+    modeTitle:SetText(isSpanish and ("|cFF" .. dimHex .. "FILTRO DE MISIONES|r") or ("|cFF" .. dimHex .. "QUEST FILTERS|r"))
+    navTitle:SetText(isSpanish and ("|cFF" .. dimHex .. "NAVEGACION E INTERFAZ|r") or ("|cFF" .. dimHex .. "NAVIGATION & HUD|r"))
     radLabel:SetText(isSpanish and ("|cFF" .. dimHex .. "Radio 'Cerca':|r") or ("|cFF" .. dimHex .. "Here radius:|r"))
     footerText:SetTextColor(COL_TEXT_DIM[1], COL_TEXT_DIM[2], COL_TEXT_DIM[3])
 

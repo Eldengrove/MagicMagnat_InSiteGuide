@@ -47,6 +47,9 @@ local function GetSettings()
     if type(MagicMagnatDB.hidePolestarArrow) ~= "boolean" then
         MagicMagnatDB.hidePolestarArrow = false
     end
+    if type(MagicMagnatDB.hideBlizzTracker) ~= "boolean" then
+        MagicMagnatDB.hideBlizzTracker = false
+    end
     return MagicMagnatDB
 end
 
@@ -1935,6 +1938,153 @@ local function ApplyHideArrow()
     SetPolestarArrowHidden(cfg.hidePolestarArrow and true or false)
 end
 
+-- Optional standalone Blizzard Quest Tracker hider (zero Polestar core edits, combat-safe)
+local mmTrackerHooked = {}
+local mmTrackerFaded = {}
+local mmTrackerManaged = false
+local mmTrackerPendingShow = false
+
+local function IsAddonLoadedSafe(name)
+    if C_AddOns and C_AddOns.IsAddOnLoaded then
+        local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
+        return ok and loaded == true
+    elseif IsAddOnLoaded then
+        local ok, loaded = pcall(IsAddOnLoaded, name)
+        return ok and loaded == true
+    end
+    return false
+end
+
+local KNOWN_TRACKER_ADDONS = {
+    { addon = "!KalielsTracker",    label = "Kaliel's Tracker" },
+    { addon = "KalielsTracker",     label = "Kaliel's Tracker" },
+    { addon = "MonkeyQuest",        label = "MonkeyQuest" },
+    { addon = "SorhaQuestLog",      label = "Sorha Quest Log" },
+    { addon = "ButterQuestTracker", label = "Butter Quest Tracker" },
+}
+
+-- Detects if Polestar or another quest-tracker addon is already managing Blizzard's tracker
+local function GetBlizzTrackerConflict()
+    if type(PolestarDB) == "table" and type(PolestarDB.settings) == "table"
+        and type(PolestarDB.settings.qol) == "table" and PolestarDB.settings.qol.hideQuestTracker == true then
+        return "Polestar",
+            "Polestar ya tiene activada la opcion 'Ocultar el rastreador de misiones del juego' (Calidad de vida -> Juego).",
+            "Polestar already has 'Hide the game's quest tracker' enabled (Quality of Life -> Game)."
+    end
+
+    if IsAddonLoadedSafe("Questie") and type(_G.Questie) == "table"
+        and type(_G.Questie.db) == "table" and type(_G.Questie.db.profile) == "table"
+        and _G.Questie.db.profile.trackerEnabled == true then
+        return "Questie",
+            "El rastreador de Questie esta activo y sustituye al de Blizzard.",
+            "Questie's tracker is enabled and replaces Blizzard's tracker."
+    end
+
+    for _, entry in ipairs(KNOWN_TRACKER_ADDONS) do
+        if IsAddonLoadedSafe(entry.addon) then
+            return entry.label,
+                entry.label .. " esta activo y gestiona actualmente el rastreador de misiones.",
+                entry.label .. " is enabled and currently manages the quest tracker."
+        end
+    end
+
+    return nil
+end
+
+local function GetBlizzTrackerFrames()
+    local list = {}
+    if _G.ObjectiveTrackerFrame then
+        list[#list + 1] = _G.ObjectiveTrackerFrame
+    end
+    if _G.QuestWatchFrame and _G.QuestWatchFrame ~= _G.ObjectiveTrackerFrame then
+        list[#list + 1] = _G.QuestWatchFrame
+    end
+    return list
+end
+
+local function RestoreTrackerAlpha(f)
+    if mmTrackerFaded[f] ~= nil then
+        f:SetAlpha(mmTrackerFaded[f])
+        mmTrackerFaded[f] = nil
+    end
+end
+
+local function HideTrackerFrameNow(f)
+    if not f or not f:IsShown() then return end
+    local inCombat = InCombatLockdown and InCombatLockdown()
+    if inCombat and f.IsProtected and f:IsProtected() then
+        if mmTrackerFaded[f] == nil then
+            mmTrackerFaded[f] = f:GetAlpha()
+        end
+        f:SetAlpha(0)
+    else
+        f:Hide()
+        RestoreTrackerAlpha(f)
+    end
+end
+
+local function ApplyHideBlizzTracker(showRequested)
+    if GetBlizzTrackerConflict() then
+        return
+    end
+    local cfg = GetSettings()
+    local hide = cfg.hideBlizzTracker and true or false
+    if not hide and not mmTrackerManaged then
+        return
+    end
+    local inCombat = InCombatLockdown and InCombatLockdown()
+    local list = GetBlizzTrackerFrames()
+    for _, f in ipairs(list) do
+        if not mmTrackerHooked[f] then
+            mmTrackerHooked[f] = true
+            hooksecurefunc(f, "Show", function(self)
+                if MagicMagnatDB and MagicMagnatDB.hideBlizzTracker and not GetBlizzTrackerConflict() then
+                    HideTrackerFrameNow(self)
+                end
+            end)
+        end
+        if hide then
+            mmTrackerManaged = true
+            HideTrackerFrameNow(f)
+            if not inCombat then
+                RestoreTrackerAlpha(f)
+            end
+        else
+            RestoreTrackerAlpha(f)
+            if showRequested then
+                if inCombat and f.IsProtected and f:IsProtected() then
+                    mmTrackerPendingShow = true
+                elseif f.Update then
+                    pcall(f.Update, f)
+                    if not f:IsShown() then
+                        pcall(f.Show, f)
+                    end
+                elseif not f:IsShown() then
+                    pcall(f.Show, f)
+                end
+            end
+        end
+    end
+    if hide or not inCombat then
+        mmTrackerPendingShow = false
+    end
+end
+
+local trackerEv = CreateFrame("Frame")
+trackerEv:RegisterEvent("ADDON_LOADED")
+trackerEv:RegisterEvent("PLAYER_REGEN_ENABLED")
+trackerEv:SetScript("OnEvent", function(_, event, loadedName)
+    if event == "ADDON_LOADED" then
+        if loadedName == "Blizzard_ObjectiveTracker" and MagicMagnatDB and MagicMagnatDB.hideBlizzTracker then
+            ApplyHideBlizzTracker(false)
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if (MagicMagnatDB and MagicMagnatDB.hideBlizzTracker) or mmTrackerPendingShow then
+            ApplyHideBlizzTracker(mmTrackerPendingShow)
+        end
+    end
+end)
+
 local function EnsureSuperTrackAlphaHook()
     local st = _G.SuperTrackedFrame
     if not st or st._mmAlphaHooked then return end
@@ -2093,6 +2243,7 @@ nav3DFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(1.5, function()
             ApplyHideArrow()
+            ApplyHideBlizzTracker(false)
             if cfg.hereRadius then
                 ApplyWhileHereRadius(cfg.hereRadius)
             end
@@ -2299,6 +2450,8 @@ MM.isSpanish = isSpanish
 MM.GetSettings = GetSettings
 MM.ApplyNav3D = ApplyNav3D
 MM.ApplyHideArrow = ApplyHideArrow
+MM.ApplyHideBlizzTracker = ApplyHideBlizzTracker
+MM.GetBlizzTrackerConflict = GetBlizzTrackerConflict
 MM.SyncNav3D = SyncNav3D
 MM.GetWhileHereRadius = GetWhileHereRadius
 MM.ApplyWhileHereRadius = ApplyWhileHereRadius

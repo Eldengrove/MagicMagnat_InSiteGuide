@@ -4,6 +4,26 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.14] - 2026-12-10
+
+### Added
+- **Optional Blizzard Quest Tracker Toggle (`Hide Blizz tracker`):**
+  - Independently hide or restore Blizzard's right-side quest tracker in one click directly from `/mg`, with full combat-lockdown safety (uses smooth alpha fading during combat and cleanly restores when combat ends).
+  - 100% standalone and optional — zero modifications to Polestar core files, and completely hands-off while disabled.
+- **Smart Addon Conflict Guard:**
+  - Automatically detects if **Polestar** (*Hide the game's quest tracker*), **Questie**, **Kaliel's Tracker**, **MonkeyQuest**, **Sorha Quest Log**, or **Butter Quest Tracker** is already managing Blizzard's tracker.
+  - Yields control automatically so addons never fight over the tracker frame, signaling the active manager with a subtle amber LED + descriptive tooltip and a polite confirmation notice if clicked.
+
+### Improved
+- **Redesigned 3-Section `/mg` Control Deck:**
+  - Reorganized the control panel into three clean, compact, symmetrical sections:
+    1. **Quest Filters:** Unified recessed segmented difficulty bar (`Green + Yellow` | `+ Orange (+4)` | `All (+Grey)`) paired with the 3 guide filter toggles (`Opt / Elites`, `My-level mobs`, `Auto-open zone`).
+    2. **Navigation & HUD:** Balanced 2×2 grid (`3D Navigation` / `Auto-aim 'Here'` and `Hide Polestar arrow` / `Hide Blizz tracker`) right above the live **Here radius** slider.
+    3. **Action Bar:** Primary `Open current zone guide` button cleanly separated from the isolated red `Abandon zone` button.
+  - Every new segmented bar, divider, LED dot, and amber conflict indicator automatically syncs with your active Polestar theme and font.
+
+---
+
 ## [1.5.13] - 2026-12-09
 
 ### Added
