@@ -314,7 +314,7 @@ titleText:SetText("|cFFE8C258MAGIC MAGNAT|r")
 
 local subText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 subText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
-subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.14  -  Polestar Edition|r")
+subText:SetText("|cFF46DCC8IN-SITE GUIDE|r  |cFF8E9BB0v1.5.15  -  Polestar Edition|r")
 
 local playerBadge = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 playerBadge:SetPoint("RIGHT", header, "RIGHT", -40, 0)
@@ -1391,10 +1391,24 @@ StaticPopupDialogs["MAGICMAGNAT_TRACKER_CONFLICT"] = {
     preferredIndex = 3,
 }
 
+-- Reads all 3 return values (name, Spanish detail, English detail).
+-- NOTE: `MM.Fn and MM.Fn()` would truncate the multiple returns to one value in Lua.
+local function GetTrackerConflictInfo()
+    if not MM.GetBlizzTrackerConflict then return nil end
+    local name, detailEs, detailEn = MM.GetBlizzTrackerConflict()
+    if not name then return nil end
+    local detail = isSpanish and detailEs or detailEn
+    if type(detail) ~= "string" or detail == "" then
+        detail = isSpanish
+            and (tostring(name) .. " esta gestionando el rastreador de misiones.")
+            or  (tostring(name) .. " is managing the quest tracker.")
+    end
+    return tostring(name), detail
+end
+
 btnHideTracker:SetScript("OnClick", function()
-    local conflictName, conflictEs, conflictEn = MM.GetBlizzTrackerConflict and MM.GetBlizzTrackerConflict()
+    local conflictName, detail = GetTrackerConflictInfo()
     if conflictName then
-        local detail = isSpanish and conflictEs or conflictEn
         StaticPopup_Show("MAGICMAGNAT_TRACKER_CONFLICT", conflictName, detail)
         RefreshUI()
         return
@@ -1406,7 +1420,7 @@ btnHideTracker:SetScript("OnClick", function()
 end)
 
 btnHideTracker:HookScript("OnEnter", function(self)
-    local conflictName, conflictEs, conflictEn = MM.GetBlizzTrackerConflict and MM.GetBlizzTrackerConflict()
+    local conflictName, conflictDetail = GetTrackerConflictInfo()
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(isSpanish and "|cFFE8C258Ocultar rastreador de Blizzard|r" or "|cFFE8C258Hide Blizzard Quest Tracker|r")
     if conflictName then
@@ -1414,7 +1428,7 @@ btnHideTracker:HookScript("OnEnter", function(self)
             isSpanish and "|cFFFFAA33Gestionado actualmente por: %s|r" or "|cFFFFAA33Currently managed by: %s|r",
             conflictName
         ))
-        GameTooltip:AddLine(isSpanish and conflictEs or conflictEn, 0.90, 0.85, 0.72, true)
+        GameTooltip:AddLine(conflictDetail, 0.90, 0.85, 0.72, true)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(isSpanish
             and "Desactivalo primero en ese addon para usar esta opcion sin conflictos."
@@ -1983,7 +1997,7 @@ local function ApplyPolestarThemeToUI()
     local dimHex  = RgbToHex(COL_TEXT_DIM)
 
     titleText:SetText("|cFF" .. accHex .. "MAGIC MAGNAT|r")
-    subText:SetText("|cFF" .. linkHex .. "IN-SITE GUIDE|r  |cFF" .. dimHex .. "v1.5.14  -  Polestar Edition|r")
+    subText:SetText("|cFF" .. linkHex .. "IN-SITE GUIDE|r  |cFF" .. dimHex .. "v1.5.15  -  Polestar Edition|r")
     playerBadge:SetTextColor(COL_TEXT_MAIN[1], COL_TEXT_MAIN[2], COL_TEXT_MAIN[3])
     modeTitle:SetText(isSpanish and ("|cFF" .. dimHex .. "FILTRO DE MISIONES|r") or ("|cFF" .. dimHex .. "QUEST FILTERS|r"))
     navTitle:SetText(isSpanish and ("|cFF" .. dimHex .. "NAVEGACION E INTERFAZ|r") or ("|cFF" .. dimHex .. "NAVIGATION & HUD|r"))

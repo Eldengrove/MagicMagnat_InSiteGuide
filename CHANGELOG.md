@@ -4,6 +4,17 @@ All notable changes to **Magic Magnat In-Site Guide** are documented here.
 
 ---
 
+## [1.5.15] - 2026-12-12
+
+### Fixed
+- **Blizzard Tracker Conflict Popup Lua Error ([#2](https://github.com/Eldengrove/MagicMagnat_InSiteGuide/issues/2)):**
+  - Fixed a Lua error (`bad argument #3 to 'SetFormattedText'`) when clicking `Hide Blizz tracker` while another addon such as **Questie** was managing the quest tracker.
+  - The conflict warning popup and the hover tooltip now correctly display the name of the managing addon and its full description.
+  - Added a safe fallback message so the conflict notice can never receive an empty value again.
+  - Huge thanks to **[@Syntax555](https://github.com/Syntax555)** for the excellent, detailed bug report and for pinpointing the exact root cause.
+
+---
+
 ## [1.5.14] - 2026-12-10
 
 ### Added
